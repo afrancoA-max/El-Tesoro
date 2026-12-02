@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { multiplyMoney, sumMoney, moneyEquals, stockVendible } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
+import { assertSaleMinimum } from "./saleMinimum.service";
 import { AppError } from "../utils/AppError";
 import { generateOpaqueToken, hashOpaqueToken } from "../utils/tokens";
 import { MAX_CANTIDAD } from "../validators/cart.validator";
@@ -263,6 +264,13 @@ export async function addItem(ctx: CartContext, variantId: string, cantidad: num
     throw AppError.badRequest("OUT_OF_STOCK", "Este producto no tiene stock disponible.");
   }
 
+  // Venta mínima: se evalúa sobre la cantidad total que quedaría en la línea.
+  const existingCartId = await findCartId(ctx);
+  const existingLine = existingCartId
+    ? await prisma.cartItem.findUnique({ where: { cartId_variantId: { cartId: existingCartId, variantId } }, select: { cantidad: true } })
+    : null;
+  await assertSaleMinimum(variantId, (existingLine?.cantidad ?? 0) + cantidad);
+
   const { cartId, newCartToken } = await resolveOrCreateCartId(ctx);
 
   const { limitado } = await prisma.$transaction(async (tx) => {
@@ -327,6 +335,8 @@ export async function updateItemQuantity(ctx: CartContext, itemId: string, canti
   if (stockDisponible <= 0) {
     throw AppError.badRequest("OUT_OF_STOCK", "Ya no hay stock disponible de este producto — elimínalo del carrito.");
   }
+
+  await assertSaleMinimum(item.variantId, cantidad);
 
   // CAR-03: la ficha de producto y el carrito necesitan saber si lo pedido
   // no cabía en el stock para mostrar un aviso — antes este endpoint

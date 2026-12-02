@@ -46,9 +46,21 @@ model Category {
 
   products Product[]
 
+  /// Sync con el API del ERP (AET Corp). `externalKey` es la clave
+  /// compuesta de la jerarquía del ERP ("L15", "L1-G1", "L1-G1-C1"): los ids
+  /// de grupo/categoría del ERP son relativos a su padre (id_grupo 1 es
+  /// PLATOS en CHINA y OLLAS en ALUMINIO), así que solos no identifican
+  /// nada. `nombreOrigen` es el último nombre que el sync escribió: si
+  /// `nombre` ya no coincide, el admin lo editó a mano y el sync no lo pisa.
+  /// slug, imagen, orden, descripción y padre solo se fijan al crear.
+  externalSource String?
+  externalKey    String?
+  nombreOrigen   String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([externalSource, externalKey])
   @@index([parentId])
   @@map("categories")
 }
@@ -101,6 +113,26 @@ model Product {
   rawPayload     Json?
   syncedAt       DateTime?
 
+  /// Sync AET: `sourceCode` del ERP — el "código" que conoce el personal.
+  /// Se repite entre productos, por eso NO es clave (la clave es
+  /// externalId = id numérico del API).
+  codigoInterno       String?
+  /// sha256 del payload del API (producto + imágenes + versión del mapeo):
+  /// si no cambió, el sync no reescribe el producto.
+  hashOrigen          String?
+  /// Últimos valores que el sync escribió en campos editables desde el
+  /// admin (nombre, descripcionLarga, marca, categoriaId, estado, claves de
+  /// especificaciones). Si el valor actual difiere, lo editó una persona y
+  /// el sync lo respeta.
+  valoresOrigen       Json?
+  /// Motivos por los que el producto no está publicado (sin_precio,
+  /// sin_foto, unidad_venta_invalida, inactivo_en_erp) más el informativo
+  /// sin_categoria_detallada — "pendientes de completar" en el panel.
+  motivosPendientes   String[] @default([])
+  /// Venta mínima propia del producto; null = usa el ajuste
+  /// `venta_minima_default` (tabla settings, 1 si no existe).
+  cantidadMinimaVenta Int?
+
   variants    ProductVariant[]
   images      ProductImage[]
   collections ProductCollection[]
@@ -112,6 +144,7 @@ model Product {
   updatedAt DateTime @updatedAt
 
   @@unique([externalSource, externalId])
+  @@index([codigoInterno])
   @@index([categoriaId])
   @@index([busqueda])
   @@index([categoriaId, precioDesde])
@@ -162,6 +195,11 @@ model ProductImage {
   url              String
   orden            Int     @default(0)
   textoAlternativo String?
+
+  /// URL de la imagen en el servidor del proveedor (sync AET). Null = foto
+  /// subida a mano desde el panel: el sync nunca la toca. Se compara para
+  /// volver a subir solo si la imagen de origen cambió.
+  urlOrigen String?
 
   productId String?
   product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -335,6 +373,7 @@ model User {
   /// nunca al revés (un customer nunca tiene filas aquí).
   inventoryAdjustments InventoryAdjustment[]
   orderStatusChanges   OrderStatusHistory[]
+  syncRuns             SyncRun[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -793,4 +832,70 @@ model Banner {
 
   @@index([activo, orden])
   @@map("banners")
+}
+
+// ---------------------------------------------------------------------------
+// Sincronización con el API del ERP (AET Corp). Una fila por corrida —
+// catálogo completo (diario) o existencias (cada 10 min) — con el reporte
+// que muestra el panel. Un índice único parcial (migración sync_aet) impide
+// dos corridas reales en curso a la vez.
+// ---------------------------------------------------------------------------
+
+enum SyncType {
+  catalogo
+  existencias
+}
+
+enum SyncRunStatus {
+  en_curso
+  completada
+  /// No se aplicó nada: descarga incompleta o freno del 10%.
+  abortada
+  fallida
+}
+
+enum SyncTrigger {
+  programada
+  manual
+  cli
+}
+
+model SyncRun {
+  id     String        @id @default(uuid())
+  tipo   SyncType
+  origen SyncTrigger
+  estado SyncRunStatus @default(en_curso)
+
+  /// Vista previa: calcula el reporte sin escribir nada en el catálogo.
+  dryRun  Boolean @default(false)
+  /// Autorizada a pasar el freno del 10% (primera carga, limpieza masiva).
+  forzada Boolean @default(false)
+
+  descargaCompleta Boolean @default(false)
+
+  creados       Int @default(0)
+  actualizados  Int @default(0)
+  sinCambios    Int @default(0)
+  /// Pasaron a "descontinuado" (ya no vienen activos en el ERP).
+  desactivados  Int @default(0)
+  /// Bajaron de "activo" a "borrador" (dejaron de cumplir la regla).
+  despublicados Int @default(0)
+
+  /// { sin_precio: 1040, sin_foto: 193, ... } sobre los productos del ERP.
+  pendientesPorMotivo Json?
+  /// [{ ref, mensaje }] — errores por producto/página que no detuvieron la corrida.
+  errores             Json?
+  /// Mensajes que requieren atención (freno del 10%, descarga incompleta...).
+  alertas             Json?
+  /// Contadores extra (descargados, imágenes subidas, adoptados, existencias...).
+  resumen             Json?
+
+  iniciadaPorUserId String?
+  iniciadaPor       User?   @relation(fields: [iniciadaPorUserId], references: [id], onDelete: SetNull)
+
+  iniciadaEn  DateTime  @default(now())
+  terminadaEn DateTime?
+
+  @@index([tipo, iniciadaEn])
+  @@map("sync_runs")
 }

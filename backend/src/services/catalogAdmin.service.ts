@@ -1,5 +1,8 @@
 import { Prisma, ProductStatus } from "@prisma/client";
-import type { AdminCategoryView, AdminProductSummaryView, AdminProductView } from "@el-tesoro/shared";
+import { MOTIVO_PENDIENTE_ETIQUETAS } from "@el-tesoro/shared";
+import type { AdminCategoryView, AdminProductSummaryView, AdminProductView, MotivoPendiente } from "@el-tesoro/shared";
+import { AET_SOURCE } from "../integrations/aet/constants";
+import { blockingReasonsForAdminPublish } from "./catalogSync/publicationRule";
 import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
 import { normalizeText } from "../utils/normalizeText";
@@ -114,6 +117,9 @@ function toAdminProductView(product: AdminProductRow): AdminProductView {
     categoriaNombre: product.categoria.nombre,
     externalSource: product.externalSource,
     syncedAt: product.syncedAt ? product.syncedAt.toISOString() : null,
+    codigoInterno: product.codigoInterno,
+    motivosPendientes: product.motivosPendientes,
+    cantidadMinimaVenta: product.cantidadMinimaVenta,
     images: product.images.map((img) => ({ id: img.id, url: img.url, orden: img.orden, textoAlternativo: img.textoAlternativo, variantId: img.variantId })),
     variants: product.variants.map((v) => ({
       id: v.id,
@@ -134,6 +140,8 @@ export interface AdminProductListFilters {
   q?: string;
   categoriaId?: string;
   estado?: ProductStatus;
+  /// Sync AET: "cualquiera" = con al menos un pendiente; o un motivo puntual.
+  pendiente?: string;
 }
 
 export async function listAdminProducts(
@@ -143,7 +151,14 @@ export async function listAdminProducts(
   const where: Prisma.ProductWhereInput = {
     ...(filters.categoriaId ? { categoriaId: filters.categoriaId } : {}),
     ...(filters.estado ? { estado: filters.estado } : {}),
-    ...(filters.q ? { busqueda: { contains: normalizeText(filters.q) } } : {}),
+    // `codigoInterno` también se busca tal cual: es lo que el personal
+    // conoce del ERP (y ya va dentro de `busqueda` para productos del sync).
+    ...(filters.q ? { OR: [{ busqueda: { contains: normalizeText(filters.q) } }, { codigoInterno: filters.q.trim() }] } : {}),
+    ...(filters.pendiente === "cualquiera"
+      ? { NOT: { motivosPendientes: { isEmpty: true } } }
+      : filters.pendiente
+        ? { motivosPendientes: { has: filters.pendiente } }
+        : {}),
   };
 
   const [rows, total] = await Promise.all([
@@ -171,6 +186,8 @@ export async function listAdminProducts(
     imagenPrincipal: p.images[0]?.url ?? null,
     variantCount: p.variants.length,
     externalSource: p.externalSource,
+    codigoInterno: p.codigoInterno,
+    motivosPendientes: p.motivosPendientes,
   }));
 
   return buildPaginatedResult(items, total, pagination);
@@ -189,6 +206,7 @@ export interface ProductInput {
   marca?: string | null;
   categoriaId: string;
   especificaciones?: Record<string, unknown> | null;
+  cantidadMinimaVenta?: number | null;
 }
 
 async function assertCategoryExists(categoriaId: string): Promise<void> {
@@ -217,6 +235,7 @@ export async function createProduct(input: ProductInput): Promise<AdminProductVi
       marca: input.marca ?? null,
       categoriaId: input.categoriaId,
       especificaciones: (input.especificaciones as Prisma.InputJsonValue) ?? undefined,
+      cantidadMinimaVenta: input.cantidadMinimaVenta,
       busqueda,
     },
     include: adminProductInclude,
@@ -243,6 +262,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Ad
       marca: input.marca ?? null,
       categoriaId: input.categoriaId,
       especificaciones: (input.especificaciones as Prisma.InputJsonValue) ?? undefined,
+      cantidadMinimaVenta: input.cantidadMinimaVenta,
       busqueda,
     },
     include: adminProductInclude,
@@ -251,8 +271,30 @@ export async function updateProduct(id: string, input: ProductInput): Promise<Ad
 }
 
 export async function setProductEstado(id: string, estado: ProductStatus): Promise<AdminProductView> {
-  const existing = await prisma.product.findUnique({ where: { id } });
+  const existing = await prisma.product.findUnique({
+    where: { id },
+    include: { variants: { select: { activo: true, precio: true } }, _count: { select: { images: true } } },
+  });
   if (!existing) throw AppError.notFound("PRODUCT_NOT_FOUND", "No existe ese producto.");
+
+  // Sync AET: un producto del ERP solo se publica si cumple la regla de
+  // publicación (status active, precio > 0, unidad de venta válida, al menos
+  // una foto). Se evalúa en vivo — no con `motivosPendientes`, que puede
+  // estar viejo si el admin acaba de subir la foto que faltaba.
+  if (estado === "activo" && existing.externalSource === AET_SOURCE) {
+    const motivos = blockingReasonsForAdminPublish({
+      motivosPendientes: existing.motivosPendientes,
+      tienePrecio: existing.variants.some((v) => v.activo && v.precio.gt(0)),
+      tieneFoto: existing._count.images > 0,
+    });
+    if (motivos.length > 0) {
+      throw AppError.conflict(
+        "PRODUCT_NOT_PUBLISHABLE",
+        `No se puede publicar: ${motivos.map((m) => MOTIVO_PENDIENTE_ETIQUETAS[m as MotivoPendiente] ?? m).join(", ")}.`,
+      );
+    }
+  }
+
   const product = await prisma.product.update({ where: { id }, data: { estado }, include: adminProductInclude });
   return toAdminProductView(product);
 }

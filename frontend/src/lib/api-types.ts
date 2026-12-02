@@ -84,6 +84,8 @@ export interface ProductDetail {
   marca: string | null;
   especificaciones: Record<string, string> | null;
   estado: string;
+  /** Venta mínima efectiva (propia del producto o la general). */
+  cantidadMinimaVenta?: number;
   categoria: { slug: string; nombre: string };
   imagenes: ProductImage[];
   variantes: ProductVariant[];

@@ -88,9 +88,11 @@ export function ProductViewer({ product }: ProductViewerProps) {
   // CAR-03: tope de cantidad en la ficha — el stock real de la variante o
   // el tope general de 99 por línea, lo que sea menor.
   const maxCantidad = Math.max(1, Math.min(stockDisponible, 99));
+  // Venta mínima del producto (el carrito la exige): el selector arranca ahí.
+  const minCantidad = Math.max(1, product.cantidadMinimaVenta ?? 1);
 
   const { addItem } = useCart();
-  const [cantidad, setCantidad] = useState(1);
+  const [cantidad, setCantidad] = useState(minCantidad);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [addNotice, setAddNotice] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export function ProductViewer({ product }: ProductViewerProps) {
   const [lastVariantId, setLastVariantId] = useState(activeVariant?.id);
   if (activeVariant?.id !== lastVariantId) {
     setLastVariantId(activeVariant?.id);
-    setCantidad(1);
+    setCantidad(minCantidad);
     setAddNotice(null);
   }
 
@@ -181,11 +183,16 @@ export function ProductViewer({ product }: ProductViewerProps) {
           </div>
         )}
 
+        {activeVariant && disponible && minCantidad > 1 && (
+          <p className={styles.description}>Venta mínima: {minCantidad} unidades.</p>
+        )}
+
         {activeVariant && disponible && (
           <div className={styles.quantityRow}>
             <span className={styles.quantityLabel}>Cantidad</span>
             <QuantityStepper
               value={cantidad}
+              min={minCantidad}
               max={maxCantidad}
               onChange={setCantidad}
               label={`Cantidad de ${product.nombre}`}
@@ -233,12 +240,14 @@ export function ProductViewer({ product }: ProductViewerProps) {
                 el código (ver retail-catalog-data-model / Módulo 02). */}
             <table className={styles.specs}>
               <tbody>
-                {Object.entries(product.especificaciones).map(([key, value]) => (
-                  <tr key={key}>
-                    <th scope="row">{key}</th>
-                    <td>{value}</td>
-                  </tr>
-                ))}
+                {Object.entries(product.especificaciones)
+                  .filter(([key]) => !key.startsWith("_"))
+                  .map(([key, value]) => (
+                    <tr key={key}>
+                      <th scope="row">{key}</th>
+                      <td>{value}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>

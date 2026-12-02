@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { OrderAddressSnapshot, OrderSummaryView, OrderView, ShippingMethodCode } from "@el-tesoro/shared";
 import { fromCents, multiplyMoney, sumMoney, toCents } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
+import { assertSaleMinimum } from "./saleMinimum.service";
 import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
 import { generateOpaqueToken, hashOpaqueToken } from "../utils/tokens";
@@ -87,6 +88,10 @@ export async function createOrder(ctx: CartContext, authUserId: string | undefin
     const detalle = sinStock.map((item) => `${item.nombreProducto} (disponible: ${item.stockDisponible})`).join("; ");
     throw AppError.conflict("INSUFFICIENT_STOCK", `Ya no hay stock suficiente para: ${detalle}. Ajusta las cantidades en tu carrito.`);
   }
+
+  // Venta mínima por producto (el carrito ya la exige al agregar; esto cubre
+  // líneas que quedaron por debajo, ej. si el mínimo subió después).
+  for (const item of cart.items) await assertSaleMinimum(item.variantId, item.cantidad);
 
   if (!authUserId && !input.contacto) {
     throw AppError.badRequest("CONTACT_REQUIRED", "Indica tu correo y teléfono para continuar como invitado.");

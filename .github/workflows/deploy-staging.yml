@@ -123,6 +123,23 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
+      # Sync con el ERP (infra/gcp/08-sync-jobs.sh): si el Cloud Run Job ya
+      # existe, el panel lo dispara ("Sincronizar ahora") y el job debe usar
+      # la misma imagen recién publicada. --set-env-vars reemplaza TODAS las
+      # variables, así que las del sync se agregan aquí o se perderían en
+      # cada deploy. Si el job aún no existe, el panel corre el sync dentro
+      # del proceso (SYNC_TRIGGER=inprocess, valor por defecto).
+      - name: Variables del sync con el ERP
+        run: |
+          SYNC_JOB="eltesoro-sync-stg"
+          if gcloud run jobs describe "$SYNC_JOB" --project=${{ env.PROJECT_ID }} --region=${{ env.REGION }} >/dev/null 2>&1; then
+            echo "SYNC_JOB_EXISTS=1" >> "$GITHUB_ENV"
+            echo "SYNC_ENV_VARS=,SYNC_TRIGGER=cloudrun_job,SYNC_JOB_NAME=$SYNC_JOB,GCP_PROJECT_ID=${{ env.PROJECT_ID }},GCP_REGION=${{ env.REGION }}" >> "$GITHUB_ENV"
+          else
+            echo "SYNC_JOB_EXISTS=0" >> "$GITHUB_ENV"
+            echo "SYNC_ENV_VARS=" >> "$GITHUB_ENV"
+          fi
+
       - name: Desplegar a Cloud Run (staging)
         run: |
           gcloud run deploy ${{ env.SERVICE }} \
@@ -133,9 +150,13 @@ jobs:
             --allow-unauthenticated \
             --add-cloudsql-instances=${{ env.SQL_CONNECTION_NAME }} \
             --set-secrets=DATABASE_URL=eltesoro-staging-database-url:latest,JWT_ACCESS_SECRET=eltesoro-jwt-access-secret:latest,BREVO_API_KEY=eltesoro-brevo-api-key:latest,INTERNAL_PROXY_SECRET=eltesoro-internal-proxy-secret:latest \
-            --set-env-vars="NODE_ENV=production,CORS_ORIGINS=${{ env.FRONTEND_URL }},FRONTEND_URL=${{ env.FRONTEND_URL }},EMAIL_FROM=${{ env.EMAIL_FROM }},EMAIL_FROM_NAME=${{ env.EMAIL_FROM_NAME }}" \
+            --set-env-vars="NODE_ENV=production,CORS_ORIGINS=${{ env.FRONTEND_URL }},FRONTEND_URL=${{ env.FRONTEND_URL }},EMAIL_FROM=${{ env.EMAIL_FROM }},EMAIL_FROM_NAME=${{ env.EMAIL_FROM_NAME }},PRODUCT_IMAGES_BUCKET=diginet-eltesoro-stg-media${SYNC_ENV_VARS}" \
             --min-instances=0 --max-instances=3 --memory=512Mi \
             --service-account="${{ env.RUNTIME_SA }}"
+
+      - name: Actualizar la imagen del job de sync
+        if: env.SYNC_JOB_EXISTS == '1'
+        run: gcloud run jobs update eltesoro-sync-stg --image="$IMAGE" --project=${{ env.PROJECT_ID }} --region=${{ env.REGION }}
 
       - name: URL del servicio
         run: gcloud run services describe ${{ env.SERVICE }} --project=${{ env.PROJECT_ID }} --region=${{ env.REGION }} --format="value(status.url)"
