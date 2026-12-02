@@ -188,6 +188,10 @@ export function listSyncRuns(params: { tipo?: "catalogo" | "existencias"; limit?
 export function triggerSync(input: { tipo: "catalogo" | "existencias"; dryRun?: boolean; forzar?: boolean }) {
   return request<{ disparada: boolean; run: SyncRunView | null }>("/admin/sync/run", { method: "POST", body: JSON.stringify(input) });
 }
+export function setOcultarSinExistencia(valor: boolean) {
+  return request<{ valor: boolean }>("/admin/sync/ocultar-sin-existencia", { method: "PUT", body: JSON.stringify({ valor }) });
+}
+
 export function setPrecioTemporal(valor: number | null) {
   return request<{ valor: string | null }>("/admin/sync/precio-temporal", { method: "PUT", body: JSON.stringify({ valor }) });
 }

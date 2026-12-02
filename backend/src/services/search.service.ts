@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { minMoney, stockVendible } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
+import { visibleProductSql, visibleProductWhere } from "./storefrontVisibility.service";
 import { normalizeText } from "../utils/normalizeText";
 import { buildPaginatedResult, PaginatedResult, PaginationParams } from "../utils/pagination";
 
@@ -35,8 +36,9 @@ export async function searchProducts(
     return buildPaginatedResult([], 0, pagination);
   }
   const normalizedQuery = words.join(" ");
+  const visibleWhere = await visibleProductWhere();
   const where = {
-    estado: "activo" as const,
+    ...visibleWhere,
     AND: words.map((word) => ({ busqueda: { contains: word } })),
   };
 
@@ -57,7 +59,7 @@ export async function searchProducts(
   const [orderedIds, total] = await Promise.all([
     prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id FROM products
-      WHERE estado = 'activo' AND ${wordConditions}
+      WHERE ${await visibleProductSql()} AND ${wordConditions}
       ORDER BY (busqueda LIKE ${`${normalizedQuery}%`}) DESC, "createdAt" DESC
       LIMIT ${pagination.limit} OFFSET ${pagination.skip}
     `),

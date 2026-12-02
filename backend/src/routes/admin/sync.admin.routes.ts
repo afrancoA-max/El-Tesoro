@@ -5,6 +5,7 @@ import {
   getSyncRunController,
   getSyncStatusController,
   listSyncRunsController,
+  setOcultarSinExistenciaController,
   setPrecioTemporalController,
   setSaleMinimumController,
   triggerSyncController,
@@ -30,3 +31,7 @@ syncAdminRouter.put("/venta-minima", requirePermission("catalog:write"), setSale
 // Precio temporal (provisional) para productos sin precio en el ERP: solo
 // quien puede sincronizar (admin). El valor actual viene en GET /status.
 syncAdminRouter.put("/precio-temporal", requirePermission("catalog:sync"), setPrecioTemporalController);
+
+// Ocultar en la tienda los productos sin existencia (no los despublica: solo
+// cambia lo que ve el cliente). El valor actual viene en GET /status.
+syncAdminRouter.put("/ocultar-sin-existencia", requirePermission("catalog:write"), setOcultarSinExistenciaController);

@@ -4,6 +4,7 @@ import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
 import { getCategoryWithDescendantIds } from "./categories.service";
 import { effectiveSaleMinimum, getDefaultSaleMinimum, publicEspecificaciones } from "./saleMinimum.service";
+import { visibleProductSql, visibleProductWhere } from "./storefrontVisibility.service";
 import { buildPaginatedResult, PaginatedResult, PaginationParams } from "../utils/pagination";
 
 export type ProductSort = "precio_asc" | "precio_desc" | "novedad";
@@ -139,7 +140,9 @@ export async function listProductsByCategory(
   pagination: PaginationParams,
 ): Promise<PaginatedResult<ReturnType<typeof toSummary>>> {
   const { categoryId, descendantIds } = await getCategoryWithDescendantIds(categorySlug);
-  const where = buildProductListWhere(categoryId, descendantIds, filters);
+  // AND (no spread): el filtro "disponible" del cliente no debe poder
+  // anular "ocultar sin existencia".
+  const where: Prisma.ProductWhereInput = { AND: [await visibleProductWhere(), buildProductListWhere(categoryId, descendantIds, filters)] };
 
   const orderBy: Prisma.ProductOrderByWithRelationInput =
     filters.sort === "precio_asc"
@@ -189,22 +192,23 @@ export interface CategoryFacets {
 export async function getCategoryFacets(categorySlug: string): Promise<CategoryFacets> {
   const { categoryId, descendantIds } = await getCategoryWithDescendantIds(categorySlug);
   const categoriaId = { in: [categoryId, ...descendantIds] };
+  const visible = await visibleProductWhere();
 
   const [marcasGroup, materiales, precioAgg, especificaciones] = await Promise.all([
     prisma.product.groupBy({
       by: ["marca"],
-      where: { estado: "activo", categoriaId, marca: { not: null } },
+      where: { ...visible, categoriaId, marca: { not: null } },
     }),
     prisma.attributeValue.findMany({
       where: {
         attributeType: { nombre: "Material" },
-        variants: { some: { variant: { activo: true, product: { estado: "activo", categoriaId } } } },
+        variants: { some: { variant: { activo: true, product: { ...visible, categoriaId } } } },
       },
       select: { valor: true },
       distinct: ["valor"],
     }),
     prisma.product.aggregate({
-      where: { estado: "activo", categoriaId },
+      where: { ...visible, categoriaId },
       _min: { precioDesde: true },
       _max: { precioDesde: true },
     }),
@@ -234,10 +238,11 @@ const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" })
 /// se repite en 2+ productos (si cada producto tiene un valor distinto, no
 /// filtra nada útil). Se calcula en SQL sobre todos los productos activos.
 export async function getEspecificacionFacets(categoryIds: string[]): Promise<EspecificacionFacet[]> {
+  const visible = await visibleProductSql("p");
   const rows = await prisma.$queryRaw<{ clave: string; valor: string; cantidad: number }[]>`
     SELECT kv.key AS clave, kv.value #>> '{}' AS valor, COUNT(*)::int AS cantidad
     FROM products p, jsonb_each(p.especificaciones) AS kv
-    WHERE p.estado = 'activo'
+    WHERE ${visible}
       AND p."categoriaId" = ANY(${categoryIds})
       AND jsonb_typeof(p.especificaciones) = 'object'
       AND jsonb_typeof(kv.value) = 'string'
@@ -270,8 +275,9 @@ export async function getProductBySlug(slug: string) {
   // lo indexaría y la ficha mostraría variantes que luego fallan al
   // agregarlas al carrito) — findFirst en vez de findUnique porque
   // necesitamos combinar el slug con el filtro de estado.
+  const visible = await visibleProductWhere();
   const product = await prisma.product.findFirst({
-    where: { slug, estado: "activo" },
+    where: { slug, ...visible },
     include: {
       categoria: true,
       images: { orderBy: { orden: "asc" } },
@@ -284,7 +290,7 @@ export async function getProductBySlug(slug: string) {
         },
       },
       relatedFrom: {
-        where: { relatedProduct: { estado: "activo" } },
+        where: { relatedProduct: visible },
         include: { relatedProduct: { ...productWithVariants } },
       },
     },
@@ -305,7 +311,7 @@ export async function getProductBySlug(slug: string) {
       ? product.relatedFrom.slice(0, RELACIONADOS_MAX).map((r) => toSummary(r.relatedProduct))
       : (
           await prisma.product.findMany({
-            where: { estado: "activo", categoriaId: product.categoriaId, id: { not: product.id } },
+            where: { ...visible, categoriaId: product.categoriaId, id: { not: product.id } },
             take: RELACIONADOS_MAX,
             orderBy: { createdAt: "desc" },
             ...productWithVariants,

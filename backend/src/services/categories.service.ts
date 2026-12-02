@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { visibleProductWhere } from "./storefrontVisibility.service";
 import { AppError } from "../utils/AppError";
 
 export interface CategoryNode {
@@ -12,9 +13,10 @@ export interface CategoryNode {
 }
 
 export async function getCategoryTree(): Promise<CategoryNode[]> {
+  const visible = await visibleProductWhere();
   const [categories, productCounts] = await Promise.all([
     prisma.category.findMany({ orderBy: { orden: "asc" } }),
-    prisma.product.groupBy({ by: ["categoriaId"], where: { estado: "activo" }, _count: true }),
+    prisma.product.groupBy({ by: ["categoriaId"], where: visible, _count: true }),
   ]);
 
   const ownCountByCategory = new Map<string, number>(productCounts.map((c) => [c.categoriaId, c._count]));

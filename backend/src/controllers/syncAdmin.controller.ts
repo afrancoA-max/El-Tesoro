@@ -4,6 +4,7 @@ import { triggerSync } from "../services/catalogSync/trigger";
 import { getSyncRun, getSyncStatus, listSyncRuns } from "../services/catalogSync/syncRuns";
 import { getDefaultSaleMinimum, setDefaultSaleMinimum } from "../services/saleMinimum.service";
 import { setPrecioTemporal } from "../services/catalogSync/precioTemporal";
+import { setOcultarSinExistencia } from "../services/storefrontVisibility.service";
 
 const runBodySchema = z.object({
   tipo: z.enum(["catalogo", "existencias"]),
@@ -80,6 +81,19 @@ export async function setPrecioTemporalController(req: Request, res: Response, n
     const body = precioTemporalSchema.parse(req.body);
     const valor = await setPrecioTemporal(body.valor);
     res.json({ success: true, data: { valor: valor === null ? null : valor.toFixed(2) } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Ocultar en la tienda los productos sin existencia. El valor actual viene en
+// GET /status.
+const ocultarSinExistenciaSchema = z.object({ valor: z.boolean() });
+
+export async function setOcultarSinExistenciaController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = ocultarSinExistenciaSchema.parse(req.body);
+    res.json({ success: true, data: { valor: await setOcultarSinExistencia(body.valor) } });
   } catch (error) {
     next(error);
   }

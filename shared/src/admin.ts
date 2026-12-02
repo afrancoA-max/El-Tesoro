@@ -262,4 +262,6 @@ export interface SyncStatusView {
   disparador: string;
   /** Precio temporal para productos sin precio en el ERP ("150.00"), o null si está apagado. */
   precioTemporal: string | null;
+  /** true = la tienda oculta los productos sin existencia (siguen activos en el panel). */
+  ocultarSinExistencia: boolean;
 }

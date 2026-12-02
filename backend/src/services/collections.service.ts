@@ -1,5 +1,6 @@
 import { minMoney, stockVendible } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
+import { visibleProductWhere } from "./storefrontVisibility.service";
 import { AppError } from "../utils/AppError";
 import { buildPaginatedResult, PaginatedResult, PaginationParams } from "../utils/pagination";
 
@@ -23,9 +24,10 @@ export async function listCollectionProducts(slug: string, pagination: Paginatio
     throw AppError.notFound("COLLECTION_NOT_FOUND", `No existe la colección con slug '${slug}'.`);
   }
 
+  const visible = await visibleProductWhere();
   const [links, total] = await Promise.all([
     prisma.productCollection.findMany({
-      where: { collectionId: collection.id, product: { estado: "activo" } },
+      where: { collectionId: collection.id, product: visible },
       include: {
         product: {
           include: {
@@ -40,7 +42,7 @@ export async function listCollectionProducts(slug: string, pagination: Paginatio
       skip: pagination.skip,
       take: pagination.limit,
     }),
-    prisma.productCollection.count({ where: { collectionId: collection.id, product: { estado: "activo" } } }),
+    prisma.productCollection.count({ where: { collectionId: collection.id, product: visible } }),
   ]);
 
   const items = links.map(({ product }) => {
