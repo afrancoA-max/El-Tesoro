@@ -3,6 +3,22 @@ import { getCategoryFacets, getProductBySlug, listProductsByCategory } from "../
 import { parsePagination } from "../utils/pagination";
 import { productListQuerySchema } from "../validators/productList.validator";
 
+/// Filtros dinámicos por característica: `?f.Presentación=Caja%20de%2012%20unidades`
+/// (un parámetro por característica). Express deja "f.<clave>" como nombre
+/// literal del parámetro (qs sin allowDots).
+function parseEspecificacionFilters(query: Request["query"]): { clave: string; valor: string }[] {
+  const filtros: { clave: string; valor: string }[] = [];
+  for (const [key, value] of Object.entries(query)) {
+    if (!key.startsWith("f.") || typeof value !== "string") continue;
+    const clave = key.slice(2).trim();
+    const valor = value.trim();
+    if (!clave || !valor || clave.length > 80 || valor.length > 200 || clave.startsWith("_")) continue;
+    filtros.push({ clave, valor });
+    if (filtros.length >= 10) break;
+  }
+  return filtros;
+}
+
 export async function listProductsByCategoryController(req: Request, res: Response, next: NextFunction) {
   try {
     const query = productListQuerySchema.parse(req.query);
@@ -16,6 +32,7 @@ export async function listProductsByCategoryController(req: Request, res: Respon
         marca: query.marca,
         material: query.material,
         disponible: query.disponible,
+        especificaciones: parseEspecificacionFilters(req.query),
         sort: query.sort,
       },
       pagination,

@@ -206,14 +206,17 @@ describe("No pisar ediciones del admin", () => {
 
 describe("Fotos viejas duplicadas de la del ERP", () => {
   const base = "https://storage.googleapis.com/diginet-eltesoro-stg-media";
-  it("la primera foto de la carga por mapa ({id}_1 o {id}) es duplicado; las demás no", () => {
+  it("si el ERP trae foto, se quitan todas las del mapa viejo de ese producto (y solo de ese)", () => {
     expect(fotoDuplicadaDelErp(`${base}/productos-aet/30_1.jpg`, 30, false, true)).toBe(true);
     expect(fotoDuplicadaDelErp(`${base}/productos-aet/30.png`, 30, false, true)).toBe(true);
-    expect(fotoDuplicadaDelErp(`${base}/productos-aet/30_2.png`, 30, false, true)).toBe(false);
+    expect(fotoDuplicadaDelErp(`${base}/productos-aet/30_2.png`, 30, false, true)).toBe(true);
     expect(fotoDuplicadaDelErp(`${base}/productos-aet/301_1.jpg`, 30, false, true)).toBe(false);
   });
-  it("si el ERP no trae fotos no se quita nada; las del Excel solo al adoptar", () => {
+  it("si el ERP no trae foto, se deja solo la primera del mapa viejo; las del Excel solo se quitan al adoptar", () => {
     expect(fotoDuplicadaDelErp(`${base}/productos-aet/30_1.jpg`, 30, false, false)).toBe(false);
+    expect(fotoDuplicadaDelErp(`${base}/productos-aet/30.jpg`, 30, false, false)).toBe(false);
+    expect(fotoDuplicadaDelErp(`${base}/productos-aet/30_2.png`, 30, false, false)).toBe(true);
+    expect(fotoDuplicadaDelErp(`${base}/productos/1242-0.jpg`, 30, true, false)).toBe(false);
     expect(fotoDuplicadaDelErp(`${base}/productos/1242-0.jpg`, 30, true, true)).toBe(true);
     expect(fotoDuplicadaDelErp(`${base}/productos/1242-0.jpg`, 30, false, true)).toBe(false);
   });

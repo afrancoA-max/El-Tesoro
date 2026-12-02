@@ -332,7 +332,7 @@ describe("Sync del catálogo AET — adopción de productos del Excel", () => {
     expect(await prisma.product.count({ where: { externalSource: "excel_almacen_2026" } })).toBe(0);
   });
 
-  it("al adoptar, quita la foto vieja idéntica a la del ERP y conserva las fotos extra después de la del ERP", async () => {
+  it("al adoptar, deja solo la foto del ERP; sin foto del ERP, deja solo la primera foto vieja", async () => {
     const categoria = await prisma.category.findUniqueOrThrow({ where: { slug: "aluminio" } });
     const bucket = "https://storage.googleapis.com/diginet-eltesoro-stg-media/productos-aet";
     await prisma.product.create({
@@ -354,11 +354,35 @@ describe("Sync del catálogo AET — adopción de productos del Excel", () => {
       },
     });
 
+    // 303 viene del ERP sin foto: conserva solo su primera foto vieja.
+    await prisma.product.create({
+      data: {
+        slug: "sarten-s303",
+        nombre: "Sarten sin foto",
+        estado: "activo",
+        categoriaId: categoria.id,
+        externalSource: "excel_almacen_2026",
+        externalId: "9",
+        rawPayload: { Código: "S303" },
+        variants: { create: { sku: "IMP-S303-9", precio: "100.00", inventory: { create: { cantidadDisponible: 1 } } } },
+        images: {
+          create: [
+            { url: `${bucket}/303_1.jpg`, orden: 0 },
+            { url: `${bucket}/303_2.png`, orden: 1 },
+          ],
+        },
+      },
+    });
+
     await sync(baseData());
 
     const olla = await byExt(102);
-    expect(olla.images.map((i) => i.urlOrigen ?? i.url)).toEqual([imageUrl(102), `${bucket}/102_2.png`]);
+    expect(olla.images.map((i) => i.urlOrigen ?? i.url)).toEqual([imageUrl(102)]);
     expect(olla.variants[0].imagenPrincipalId).toBe(olla.images[0].id);
+
+    const sarten = await byExt(303);
+    expect(sarten.images.map((i) => i.url)).toEqual([`${bucket}/303_1.jpg`]);
+    expect(sarten.estado).toBe("activo"); // tiene foto (la vieja), así que se publica
   });
 
   it("el importador de Excel queda deshabilitado una vez que hay productos del ERP", async () => {
@@ -414,6 +438,32 @@ describe("Sync de existencias AET", () => {
     const { client } = fakeClient(baseData(), { intercept: () => new Response("x", { status: 500 }) });
     const run = await runStockSync({ origen: "cli", client });
     expect(run).toMatchObject({ estado: "abortada", descargaCompleta: false, actualizados: 0 });
+  });
+});
+
+describe("Filtros dinámicos por características", () => {
+  it("las facetas salen de especificaciones y el filtro f.<clave> funciona", async () => {
+    const data = baseData();
+    data.products = data.products.map((p) => (p.id === 105 || p.id === 106 ? { ...p, unitsPerBox: 6 } : p));
+    await sync(data);
+    const app = createTestApp();
+
+    const facets = await supertest(app).get("/api/categories/aluminio/facets");
+    expect(facets.status).toBe(200);
+    const presentacion = facets.body.data.especificaciones.find((f: { clave: string }) => f.clave === "Presentación");
+    expect(presentacion.valores).toEqual(
+      expect.arrayContaining([
+        { valor: "Caja de 6 unidades", cantidad: 2 },
+        expect.objectContaining({ valor: "Caja de 16 unidades" }),
+      ]),
+    );
+    // "Código" identifica un solo producto: nunca es filtro.
+    expect(facets.body.data.especificaciones.some((f: { clave: string }) => f.clave === "Código")).toBe(false);
+
+    const filtrado = await supertest(app).get("/api/categories/aluminio/products").query({ "f.Presentación": "Caja de 6 unidades" });
+    expect(filtrado.status).toBe(200);
+    expect(filtrado.body.data.total).toBe(2);
+    expect(filtrado.body.data.items.map((i: { nombre: string }) => i.nombre).sort()).toEqual(["Olla de aluminio no. 105", "Olla de aluminio no. 106"]);
   });
 });
 

@@ -46,19 +46,21 @@ export const EXCEL_SOURCE = "excel_almacen_2026";
 /// Fotos que subió el importador de Excel: `productos/{fila}-{n}.{ext}`.
 const EXCEL_IMAGE_PATH = /\/productos\/\d+-\d+\.[a-z]+$/i;
 
-/// Fotos que ya existían en el bucket y son copia de la foto que ahora trae
-/// el ERP, así que se quitan para no mostrarla dos veces:
-///  - las del importador de Excel (solo al adoptar);
-///  - la primera de la carga por mapa del proveedor (`productos-aet/{id}_1.*`
-///    o `productos-aet/{id}.*`): verificado el 2026-12-02 en 40/40 productos
-///    que es byte por byte la misma foto del API. Las demás (`{id}_2`,
-///    `{id}_3`...) son fotos extra que el API no trae y se conservan, después
-///    de las del ERP.
-/// Si el ERP no trae fotos, no se quita nada.
+/// Fotos viejas que no se deben mostrar junto a las del ERP:
+///  - las del importador de Excel (solo al adoptar, si el ERP trae foto);
+///  - las de la carga por mapa del proveedor (`productos-aet/{id}_N.*` o
+///    `productos-aet/{id}.*`). Revisión del 2026-12-02 (40 + 70 fotos): la
+///    primera es byte por byte la foto del API; las demás son la MISMA imagen
+///    en otra resolución (~2/3) o la foto de OTRO producto de la familia,
+///    otro color o modelo (~1/3). Ninguna aporta, así que:
+///      · si el ERP trae foto → se quitan todas las del mapa;
+///      · si el ERP no trae foto → se deja solo la primera (`_1` o sin número).
 export function fotoDuplicadaDelErp(url: string, aetId: number, adopting: boolean, erpTieneFotos: boolean): boolean {
-  if (!erpTieneFotos) return false;
-  if (adopting && EXCEL_IMAGE_PATH.test(url)) return true;
-  return new RegExp(`/productos-aet/${aetId}(?:_1)?\\.[a-z0-9]+$`, "i").test(url);
+  if (erpTieneFotos && adopting && EXCEL_IMAGE_PATH.test(url)) return true;
+  const m = new RegExp(`/productos-aet/${aetId}(?:_(\\d+))?\\.[a-z0-9]+$`, "i").exec(url);
+  if (!m) return false;
+  if (erpTieneFotos) return true;
+  return Number(m[1] ?? 1) > 1;
 }
 
 export interface CatalogSyncOptions {
