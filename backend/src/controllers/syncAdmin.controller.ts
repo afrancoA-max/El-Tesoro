@@ -3,6 +3,7 @@ import { z } from "zod";
 import { triggerSync } from "../services/catalogSync/trigger";
 import { getSyncRun, getSyncStatus, listSyncRuns } from "../services/catalogSync/syncRuns";
 import { getDefaultSaleMinimum, setDefaultSaleMinimum } from "../services/saleMinimum.service";
+import { setPrecioTemporal } from "../services/catalogSync/precioTemporal";
 
 const runBodySchema = z.object({
   tipo: z.enum(["catalogo", "existencias"]),
@@ -66,6 +67,19 @@ export async function setSaleMinimumController(req: Request, res: Response, next
   try {
     const body = saleMinimumSchema.parse(req.body);
     res.json({ success: true, data: { valor: await setDefaultSaleMinimum(body.valor) } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Precio temporal para productos sin precio en el ERP. null = apagar.
+const precioTemporalSchema = z.object({ valor: z.number().positive().max(1_000_000).nullable() });
+
+export async function setPrecioTemporalController(req: Request, res: Response, next: NextFunction) {
+  try {
+    const body = precioTemporalSchema.parse(req.body);
+    const valor = await setPrecioTemporal(body.valor);
+    res.json({ success: true, data: { valor: valor === null ? null : valor.toFixed(2) } });
   } catch (error) {
     next(error);
   }

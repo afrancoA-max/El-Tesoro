@@ -180,6 +180,8 @@ export default function AdminSyncPage() {
   const [confirmForce, setConfirmForce] = useState(false);
   const [minimo, setMinimo] = useState<string>("");
   const [savingMinimo, setSavingMinimo] = useState(false);
+  const [precioTemporal, setPrecioTemporalInput] = useState<string>("");
+  const [savingTemporal, setSavingTemporal] = useState(false);
 
   // Cambiar `reloadKey` vuelve a pedir estado + historial.
   const [reloadKey, setReloadKey] = useState(0);
@@ -192,6 +194,7 @@ export default function AdminSyncPage() {
         if (cancelled) return;
         setStatus(s);
         setHistory(h);
+        setPrecioTemporalInput((prev) => (prev === "" && s.precioTemporal ? s.precioTemporal : prev));
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof ApiError ? err.message : "No se pudo cargar el estado de la sincronización.");
@@ -235,6 +238,29 @@ export default function AdminSyncPage() {
     } finally {
       setBusy(false);
       setConfirmForce(false);
+    }
+  }
+
+  async function savePrecioTemporal(valor: number | null) {
+    if (valor !== null && !(valor > 0)) {
+      setError("El precio temporal debe ser un monto mayor a 0.");
+      return;
+    }
+    setSavingTemporal(true);
+    setError(null);
+    try {
+      const r = await adminApi.setPrecioTemporal(valor);
+      setInfo(
+        r.valor
+          ? `Precio temporal Q${r.valor} guardado. Se aplica en la próxima sincronización del catálogo.`
+          : "Precio temporal apagado. En la próxima sincronización esos productos vuelven a borrador.",
+      );
+      if (!r.valor) setPrecioTemporalInput("");
+      reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo guardar el precio temporal.");
+    } finally {
+      setSavingTemporal(false);
     }
   }
 
@@ -302,10 +328,39 @@ export default function AdminSyncPage() {
 
       {error && <Toast variant="error" message={error} />}
       {info && <Toast variant="success" message={info} />}
+      {status?.precioTemporal && (
+        <Toast
+          variant="error"
+          message={`Precio temporal ACTIVO: los productos que el ERP trae sin precio se venden a Q${status.precioTemporal}. Es provisional: apágalo cuando el ERP tenga precios reales.`}
+        />
+      )}
 
       {last && <RunReport run={last} />}
       {status?.ultimaExistencias && <RunReport run={status.ultimaExistencias} />}
       {status && !last && !status.ultimaExistencias && <p className={shared.empty}>Todavía no hay ninguna sincronización.</p>}
+
+      {canSync && (
+        <div className={shared.section}>
+          <h2 className={shared.sectionTitle}>Precio temporal para productos sin precio</h2>
+          <p style={{ marginBottom: "1rem", color: "var(--color-text-secondary)" }}>
+            Provisional para pruebas: si el ERP trae un producto con precio 0, se publica con este precio (queda como pendiente &quot;Precio
+            temporal&quot;). Vacío o apagado = esos productos quedan en borrador. Se aplica en la siguiente sincronización del catálogo.
+          </p>
+          <div className={shared.formRow}>
+            <Input label="Precio (Q)" type="number" min={1} step="0.01" value={precioTemporal} onChange={(e) => setPrecioTemporalInput(e.target.value)} />
+          </div>
+          <div className={shared.actions}>
+            <Button size="sm" onClick={() => savePrecioTemporal(Number(precioTemporal))} disabled={savingTemporal}>
+              Guardar
+            </Button>
+            {status?.precioTemporal && (
+              <Button size="sm" variant="outline" onClick={() => savePrecioTemporal(null)} disabled={savingTemporal}>
+                Apagar
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className={shared.section}>
         <h2 className={shared.sectionTitle}>Venta mínima por defecto</h2>

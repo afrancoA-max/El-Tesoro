@@ -5,6 +5,7 @@ import {
   getSyncRunController,
   getSyncStatusController,
   listSyncRunsController,
+  setPrecioTemporalController,
   setSaleMinimumController,
   triggerSyncController,
 } from "../../controllers/syncAdmin.controller";
@@ -25,3 +26,7 @@ syncAdminRouter.post("/run", requirePermission("catalog:sync"), triggerSyncContr
 // la suya desde su ficha en el panel.
 syncAdminRouter.get("/venta-minima", read, getSaleMinimumController);
 syncAdminRouter.put("/venta-minima", requirePermission("catalog:write"), setSaleMinimumController);
+
+// Precio temporal (provisional) para productos sin precio en el ERP: solo
+// quien puede sincronizar (admin). El valor actual viene en GET /status.
+syncAdminRouter.put("/precio-temporal", requirePermission("catalog:sync"), setPrecioTemporalController);

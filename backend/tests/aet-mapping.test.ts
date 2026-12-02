@@ -117,6 +117,32 @@ describe("Mapeo de producto", () => {
   });
 });
 
+describe("Precio temporal (ERP con precio 0)", () => {
+  it("usa el precio temporal solo si el ERP trae 0, y lo marca", () => {
+    const sinPrecio = mapProduct(parse(rawProduct({ id: 1, publicPrice: 0 })), [], tree(), undefined, { precioTemporal: 150 });
+    expect(sinPrecio).toMatchObject({ precio: 150, precioTemporal: true });
+    const conPrecio = mapProduct(parse(rawProduct({ id: 2, publicPrice: 84.75 })), [], tree(), undefined, { precioTemporal: 150 });
+    expect(conPrecio).toMatchObject({ precio: 84.75, precioTemporal: false });
+  });
+
+  it("el hash cambia al activar/apagar el precio temporal solo en los productos afectados", () => {
+    const raw0 = rawProduct({ id: 1, publicPrice: 0 });
+    const rawP = rawProduct({ id: 2 });
+    const h = (raw: ReturnType<typeof rawProduct>, precioTemporal: number | null) =>
+      mapProduct(parse(raw), [], tree(), { product: raw, images: null }, { precioTemporal }).hash;
+    expect(h(raw0, 150)).not.toBe(h(raw0, null));
+    expect(h(raw0, 150)).not.toBe(h(raw0, 175));
+    expect(h(rawP, 150)).toBe(h(rawP, null));
+  });
+
+  it("con precio temporal se publica, con el pendiente informativo precio_temporal", () => {
+    expect(evaluatePublication({ erpActivo: true, precio: 150, precioTemporal: true, unidadVentaCodigo: "2", tieneFoto: true, categoriaDetallada: true })).toEqual({
+      publicable: true,
+      motivos: ["precio_temporal"],
+    });
+  });
+});
+
 describe("Regla de publicación", () => {
   const base = { erpActivo: true, precio: 84.75, unidadVentaCodigo: "2", tieneFoto: true, categoriaDetallada: true };
 

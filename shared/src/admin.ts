@@ -220,7 +220,8 @@ export type MotivoPendiente =
   | "sin_foto"
   | "unidad_venta_invalida"
   | "inactivo_en_erp"
-  | "sin_categoria_detallada";
+  | "sin_categoria_detallada"
+  | "precio_temporal";
 
 export const MOTIVO_PENDIENTE_ETIQUETAS: Record<MotivoPendiente, string> = {
   sin_precio: "Sin precio",
@@ -228,6 +229,7 @@ export const MOTIVO_PENDIENTE_ETIQUETAS: Record<MotivoPendiente, string> = {
   unidad_venta_invalida: "Unidad de venta inválida",
   inactivo_en_erp: "Inactivo en el ERP",
   sin_categoria_detallada: "Sin categoría detallada (solo línea)",
+  precio_temporal: "Precio temporal (el ERP no tiene precio)",
 };
 
 export interface SyncRunView {
@@ -258,4 +260,6 @@ export interface SyncStatusView {
   enCurso: SyncRunView | null;
   /** "inprocess" (local) o "cloudrun_job" (GCP): solo informativo para el panel. */
   disparador: string;
+  /** Precio temporal para productos sin precio en el ERP ("150.00"), o null si está apagado. */
+  precioTemporal: string | null;
 }

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import supertest from "supertest";
 import { prisma } from "../src/config/prisma";
 import { runCatalogSync } from "../src/services/catalogSync/catalogSync.service";
+import { setPrecioTemporal } from "../src/services/catalogSync/precioTemporal";
 import { runStockSync } from "../src/services/catalogSync/stockSync.service";
 import { createTestApp } from "./helpers/app";
 import { disconnectDb, resetDb } from "./helpers/db";
@@ -274,6 +275,31 @@ describe("Sync del catálogo AET — desactivaciones y freno del 10%", () => {
     await prisma.syncRun.create({ data: { tipo: "existencias", origen: "programada" } });
     const { client } = fakeClient(baseData());
     await expect(runCatalogSync({ origen: "cli", client, imageStore: fakeImageStore() })).rejects.toMatchObject({ code: "SYNC_IN_PROGRESS" });
+  });
+});
+
+describe("Sync del catálogo AET — precio temporal", () => {
+  it("publica a Q150 los productos con precio 0 mientras está activo y los regresa a borrador al apagarlo", async () => {
+    await setPrecioTemporal(150);
+    const { run } = await sync(baseData());
+    expect(run.resumen.precioTemporal).toBe("150.00");
+    expect(run.alertas.some((a) => a.includes("Precio temporal ACTIVO"))).toBe(true);
+    const comal = await byExt(301);
+    expect(comal.estado).toBe("activo");
+    expect(comal.motivosPendientes).toContain("precio_temporal");
+    expect(comal.motivosPendientes).not.toContain("sin_precio");
+    expect(comal.variants[0]).toMatchObject({ activo: true });
+    expect(comal.variants[0].precio.toFixed(2)).toBe("150.00");
+    // Un producto con precio real no se toca.
+    expect((await byExt(101)).variants[0].precio.toFixed(2)).toBe("84.75");
+
+    await setPrecioTemporal(null);
+    const off = await sync(baseData());
+    expect(off.run.actualizados).toBe(1); // solo el comal
+    const despues = await byExt(301);
+    expect(despues.estado).toBe("borrador");
+    expect(despues.motivosPendientes).toContain("sin_precio");
+    expect(despues.variants[0].activo).toBe(false);
   });
 });
 

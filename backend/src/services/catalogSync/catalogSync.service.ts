@@ -20,6 +20,7 @@ import { matchExcelProducts } from "./adoption";
 import { CategoryTree, type CategoryNode } from "./categoryTree";
 import { createGcsImageStore, imageDestPath, mapWithConcurrency, type ImageStore } from "./imageStore";
 import { displayCase, mapProduct, mergeEspecificaciones, pickOwned, type MappedProduct, type ValoresOrigen } from "./mapper";
+import { getPrecioTemporal } from "./precioTemporal";
 import { decideEstado, evaluatePublication, type Estado } from "./publicationRule";
 import { applyStock } from "./stockSync.service";
 import { finishRun, RunReport, startRun } from "./syncRuns";
@@ -143,7 +144,12 @@ function countMotivos(target: Partial<Record<MotivoPendiente, number>>, motivos:
   for (const m of motivos) target[m as MotivoPendiente] = (target[m as MotivoPendiente] ?? 0) + 1;
 }
 
-async function buildPlan(data: Downloaded, report: RunReport, opts: CatalogSyncOptions): Promise<{ plan: Plan; tree: CategoryTree }> {
+async function buildPlan(
+  data: Downloaded,
+  report: RunReport,
+  opts: CatalogSyncOptions,
+  precioTemporal: number | null,
+): Promise<{ plan: Plan; tree: CategoryTree }> {
   const tree = CategoryTree.fromCatalogRows(data.catalogRows);
 
   const existing = await prisma.product.findMany({ where: { externalSource: AET_SOURCE }, select: productSelect });
@@ -188,7 +194,7 @@ async function buildPlan(data: Downloaded, report: RunReport, opts: CatalogSyncO
     seen.add(p.id);
     const img = data.imagesById.get(p.id);
     const images = img?.images ?? [];
-    const mapped = mapProduct(p, images, tree, { product: data.productRaws[index], images: img?.raw ?? null });
+    const mapped = mapProduct(p, images, tree, { product: data.productRaws[index], images: img?.raw ?? null }, { precioTemporal });
     const current = existingByExt.get(mapped.externalId) ?? adoptedByAetId.get(p.id) ?? null;
 
     if (!current) {
@@ -201,6 +207,7 @@ async function buildPlan(data: Downloaded, report: RunReport, opts: CatalogSyncO
       const evaluation = evaluatePublication({
         erpActivo: true,
         precio: mapped.precio,
+        precioTemporal: mapped.precioTemporal,
         unidadVentaCodigo: mapped.unidadVentaCodigo,
         tieneFoto: images.length > 0,
         categoriaDetallada: mapped.categoriaDetallada,
@@ -223,6 +230,7 @@ async function buildPlan(data: Downloaded, report: RunReport, opts: CatalogSyncO
     const evaluation = evaluatePublication({
       erpActivo: mapped.erpActivo,
       precio: mapped.precio,
+      precioTemporal: mapped.precioTemporal,
       unidadVentaCodigo: mapped.unidadVentaCodigo,
       tieneFoto: images.length > 0 || manualImages.length > 0,
       categoriaDetallada: mapped.categoriaDetallada,
@@ -441,6 +449,7 @@ async function applyChange(
   const evaluation = evaluatePublication({
     erpActivo: mapped.erpActivo,
     precio: mapped.precio,
+    precioTemporal: mapped.precioTemporal,
     unidadVentaCodigo: mapped.unidadVentaCodigo,
     tieneFoto,
     categoriaDetallada: mapped.categoriaDetallada,
@@ -580,7 +589,15 @@ export async function executeCatalogSync(runId: string, opts: CatalogSyncOptions
   }
 
   try {
-    const { plan } = await buildPlan(data, report, opts);
+    // Precio temporal (settings): provisional mientras el ERP no tenga precios.
+    const precioTemporal = await getPrecioTemporal();
+    if (precioTemporal) {
+      report.resumen.precioTemporal = precioTemporal.toFixed(2);
+      report.alertas.push(
+        `Precio temporal ACTIVO: los productos que el ERP trae con precio 0 se venden a Q${precioTemporal.toFixed(2)}. Apágalo en cuanto el ERP tenga precios reales.`,
+      );
+    }
+    const { plan } = await buildPlan(data, report, opts, precioTemporal);
     const dryRun = opts.dryRun ?? false;
 
     // Freno de seguridad.

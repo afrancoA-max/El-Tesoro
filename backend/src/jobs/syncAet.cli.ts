@@ -14,6 +14,7 @@
 import type { SyncRunView } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
 import { runCatalogSync } from "../services/catalogSync/catalogSync.service";
+import { getPrecioTemporal, setPrecioTemporal } from "../services/catalogSync/precioTemporal";
 import { runStockSync } from "../services/catalogSync/stockSync.service";
 import { SyncInProgressError } from "../services/catalogSync/syncRuns";
 
@@ -41,8 +42,26 @@ function printReport(run: SyncRunView): void {
 
 async function main(): Promise<number> {
   const tipo = process.argv[2];
+
+  // Precio temporal para productos sin precio en el ERP (provisional):
+  //   precio-temporal 150   → activa Q150.00
+  //   precio-temporal off   → lo apaga
+  //   precio-temporal       → muestra el valor actual
+  // Se aplica en la siguiente sincronización del catálogo.
+  if (tipo === "precio-temporal") {
+    const valor = process.argv[3];
+    if (valor === undefined) {
+      const actual = await getPrecioTemporal();
+      console.log(actual ? `Precio temporal activo: Q${actual.toFixed(2)}` : "Precio temporal apagado.");
+      return 0;
+    }
+    const nuevo = await setPrecioTemporal(valor === "off" ? null : Number(valor));
+    console.log(nuevo ? `Precio temporal activado: Q${nuevo.toFixed(2)} (se aplica en la próxima sincronización del catálogo).` : "Precio temporal apagado (los productos vuelven a borrador en la próxima sincronización).");
+    return 0;
+  }
+
   if (tipo !== "catalogo" && tipo !== "existencias") {
-    console.error("Uso: ts-node scripts/sync-aet.ts <catalogo|existencias> [--dry-run] [--forzar] [--sin-imagenes]");
+    console.error("Uso: ts-node scripts/sync-aet.ts <catalogo|existencias> [--dry-run] [--forzar] [--sin-imagenes]  |  precio-temporal [monto|off]");
     return 2;
   }
   const origenArg = arg("origen");

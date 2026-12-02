@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sincronización con el API del ERP (AET Corp) en GCP:
 #
-#   - Secreto eltesoro-${ENV}-aet-api-read-key (la llave de LECTURA del API).
+#   - Secreto eltesoro-aet-api-read-key (la llave de LECTURA del API).
 #   - Cloud Run Job eltesoro-sync-${ENV}: misma imagen del backend, otro
 #     comando (`node dist/jobs/syncAet.cli.js <catalogo|existencias>`). Un Job
 #     y no un endpoint del servicio web porque el catálogo tarda varios
@@ -34,7 +34,13 @@ source ./00-lib.sh
 SYNC_JOB="eltesoro-sync-${ENV}"
 SCHEDULER_SA_NAME="eltesoro-scheduler"
 SCHEDULER_SA="${SCHEDULER_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
-AET_SECRET="eltesoro-${ENV}-aet-api-read-key"
+# Nombres reales de los secretos en staging (los que usa
+# .github/workflows/deploy-staging.yml). OJO: 04-secretos.sh/07 usan el
+# patrón eltesoro-${ENV}-..., que NO es el que existe hoy en staging; por eso
+# aquí son configurables, con el valor real de staging por defecto.
+DATABASE_URL_SECRET="${DATABASE_URL_SECRET:-eltesoro-$([ "$ENV" = stg ] && echo staging || echo production)-database-url}"
+JWT_SECRET_NAME="${JWT_SECRET_NAME:-eltesoro-jwt-access-secret}"
+AET_SECRET="${AET_SECRET:-eltesoro-aet-api-read-key}"
 IMAGE="${IMAGE:-${REGION}-docker.pkg.dev/${PROJECT_ID}/${ARTIFACT_REPO}/api:manual}"
 TIMEZONE="America/Guatemala"
 CATALOG_CRON="${CATALOG_CRON:-0 2 * * *}"
@@ -75,7 +81,7 @@ JOB_FLAGS=(
   --set-cloudsql-instances="$CONNECTION_NAME"
   # env.ts exige JWT_ACCESS_SECRET y CORS_ORIGINS en producción aunque el
   # job no los use: es el mismo arranque de configuración que el servicio.
-  --set-secrets="DATABASE_URL=eltesoro-${ENV}-database-url:latest,JWT_ACCESS_SECRET=eltesoro-${ENV}-jwt-access-secret:latest,AET_API_READ_KEY=${AET_SECRET}:latest"
+  --set-secrets="DATABASE_URL=${DATABASE_URL_SECRET}:latest,JWT_ACCESS_SECRET=${JWT_SECRET_NAME}:latest,AET_API_READ_KEY=${AET_SECRET}:latest"
   --set-env-vars="NODE_ENV=production,CORS_ORIGINS=${SITE_URL},AET_API_BASE_URL=${AET_API_BASE_URL},PRODUCT_IMAGES_BUCKET=${BUCKET_MEDIA}"
   --service-account="$RUNTIME_SA"
   --task-timeout=3600s
