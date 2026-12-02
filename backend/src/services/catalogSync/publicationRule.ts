@@ -17,6 +17,9 @@ export interface PublicationInput {
   unidadVentaCodigo: string | null;
   tieneFoto: boolean;
   categoriaDetallada: boolean;
+  /// El precio es el temporal configurado (el ERP trae 0): se publica, pero
+  /// queda como pendiente informativo "precio_temporal".
+  precioTemporal?: boolean;
 }
 
 export interface PublicationResult {
@@ -28,6 +31,7 @@ export function evaluatePublication(input: PublicationInput): PublicationResult 
   const motivos: MotivoPendiente[] = [];
   if (!input.erpActivo) motivos.push("inactivo_en_erp");
   if (!(input.precio > 0)) motivos.push("sin_precio");
+  else if (input.precioTemporal) motivos.push("precio_temporal");
   if (!input.unidadVentaCodigo || !VALID_SALES_UNIT_CODES.has(input.unidadVentaCodigo)) motivos.push("unidad_venta_invalida");
   if (!input.tieneFoto) motivos.push("sin_foto");
   if (!input.categoriaDetallada) motivos.push("sin_categoria_detallada");

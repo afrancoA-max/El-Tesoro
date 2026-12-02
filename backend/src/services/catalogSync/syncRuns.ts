@@ -3,6 +3,7 @@ import type { MotivoPendiente, SyncRunView, SyncStatusView } from "@el-tesoro/sh
 import { env } from "../../config/env";
 import { prisma } from "../../config/prisma";
 import { AppError } from "../../utils/AppError";
+import { getPrecioTemporal } from "./precioTemporal";
 
 // Registro de corridas (tabla sync_runs) y acumulador del reporte.
 
@@ -115,16 +116,18 @@ export function toSyncRunView(row: RunRow): SyncRunView {
 const withUser = { iniciadaPor: { select: { nombre: true, email: true } } } as const;
 
 export async function getSyncStatus(): Promise<SyncStatusView> {
-  const [ultimaCatalogo, ultimaExistencias, enCurso] = await Promise.all([
+  const [ultimaCatalogo, ultimaExistencias, enCurso, precioTemporal] = await Promise.all([
     prisma.syncRun.findFirst({ where: { tipo: "catalogo", estado: { not: "en_curso" } }, orderBy: { iniciadaEn: "desc" }, include: withUser }),
     prisma.syncRun.findFirst({ where: { tipo: "existencias", estado: { not: "en_curso" } }, orderBy: { iniciadaEn: "desc" }, include: withUser }),
     prisma.syncRun.findFirst({ where: { estado: "en_curso" }, orderBy: { iniciadaEn: "desc" }, include: withUser }),
+    getPrecioTemporal(),
   ]);
   return {
     ultimaCatalogo: ultimaCatalogo ? toSyncRunView(ultimaCatalogo) : null,
     ultimaExistencias: ultimaExistencias ? toSyncRunView(ultimaExistencias) : null,
     enCurso: enCurso ? toSyncRunView(enCurso) : null,
     disparador: env.syncTrigger,
+    precioTemporal: precioTemporal ? precioTemporal.toFixed(2) : null,
   };
 }
 

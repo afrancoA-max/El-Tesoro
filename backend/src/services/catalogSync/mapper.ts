@@ -29,8 +29,13 @@ export interface MappedProduct {
   nombre: string;
   marca: string | null;
   codigoInterno: string | null;
-  /// 0 = sin precio asignado (nunca se guarda como precio vendible).
+  /// 0 = sin precio asignado (nunca se guarda como precio vendible), salvo
+  /// que esté activo el precio temporal (ver `precioTemporal`).
   precio: number;
+  /// true si el ERP trae precio 0 y se usó el precio temporal configurado
+  /// (ajuste `precio_temporal_sin_precio`): medida provisional mientras el
+  /// ERP de pruebas no tenga precios. Se reporta como pendiente.
+  precioTemporal: boolean;
   unidadVentaCodigo: string | null;
   erpActivo: boolean;
   categoryKey: string;
@@ -54,8 +59,13 @@ export function stableStringify(value: unknown): string {
 /// Hash sobre el JSON ORIGINAL del proveedor (producto + su entrada de
 /// imágenes) más la versión del mapeo: si nada de eso cambió, no hay nada
 /// que reescribir.
-export function hashProduct(rawProduct: unknown, rawImages: unknown): string {
-  return createHash("sha256").update(stableStringify({ v: MAPPER_VERSION, product: rawProduct, images: rawImages ?? null })).digest("hex");
+/// `extra` entra al hash solo cuando aplica (hoy: el precio temporal usado),
+/// para que activar, cambiar o apagar el precio temporal reescriba justo los
+/// productos afectados.
+export function hashProduct(rawProduct: unknown, rawImages: unknown, extra?: Record<string, unknown>): string {
+  return createHash("sha256")
+    .update(stableStringify({ v: MAPPER_VERSION, product: rawProduct, images: rawImages ?? null, ...(extra ? { extra } : {}) }))
+    .digest("hex");
 }
 
 /// "REDONDO" → "Redondo", "16 CMS" → "16 cms". Solo para valores escritos
@@ -73,7 +83,19 @@ export function presentacion(unidadVentaCodigo: string | null, unidadesPorCaja: 
   return null;
 }
 
-export function mapProduct(p: AetProduct, images: AetImage[], tree: CategoryTree, raw: { product: unknown; images: unknown } = { product: p, images }): MappedProduct {
+export interface MapOptions {
+  /// Precio a usar cuando el ERP trae 0 (null/0 = apagado).
+  precioTemporal?: number | null;
+}
+
+export function mapProduct(
+  p: AetProduct,
+  images: AetImage[],
+  tree: CategoryTree,
+  raw: { product: unknown; images: unknown } = { product: p, images },
+  opts: MapOptions = {},
+): MappedProduct {
+  const usaPrecioTemporal = !(p.publicPrice > 0) && !!opts.precioTemporal && opts.precioTemporal > 0;
   const { key, detallada } = tree.resolveForProduct(p);
   const atributos = parseAtributosTecnicos(p.specifications?.atributos_tecnicos);
   const unidadVentaCodigo = p.salesUnit?.code ?? null;
@@ -97,7 +119,8 @@ export function mapProduct(p: AetProduct, images: AetImage[], tree: CategoryTree
     nombre: p.name,
     marca: p.brand?.name ?? null,
     codigoInterno: p.sourceCode,
-    precio: p.publicPrice,
+    precio: usaPrecioTemporal ? (opts.precioTemporal as number) : p.publicPrice,
+    precioTemporal: usaPrecioTemporal,
     unidadVentaCodigo,
     erpActivo: p.status === "active",
     categoryKey: key,
@@ -111,7 +134,7 @@ export function mapProduct(p: AetProduct, images: AetImage[], tree: CategoryTree
       linea: { id: p.id_linea, nombre: p.nlinea ?? p.category?.name ?? null },
     },
     images,
-    hash: hashProduct(raw.product, raw.images),
+    hash: hashProduct(raw.product, raw.images, usaPrecioTemporal ? { precioTemporal: opts.precioTemporal } : undefined),
   };
 }
 
