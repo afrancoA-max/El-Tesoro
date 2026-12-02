@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { AdminCategoryView, AdminProductView, ProductStatus } from "@el-tesoro/shared";
+import { MOTIVO_PENDIENTE_ETIQUETAS } from "@el-tesoro/shared";
+import type { AdminCategoryView, AdminProductView, MotivoPendiente, ProductStatus } from "@el-tesoro/shared";
 import { Badge, Button, Input, Select, Skeleton, Textarea, Toast } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";
 import { ApiError } from "@/services/api";
@@ -65,6 +66,7 @@ export function ProductDetailClient({ id }: { id: string }) {
   const [descripcionCorta, setDescripcionCorta] = useState("");
   const [descripcionLarga, setDescripcionLarga] = useState("");
   const [categoriaId, setCategoriaId] = useState("");
+  const [cantidadMinimaVenta, setCantidadMinimaVenta] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => {
@@ -77,6 +79,7 @@ export function ProductDetailClient({ id }: { id: string }) {
         setDescripcionCorta(p.descripcionCorta ?? "");
         setDescripcionLarga(p.descripcionLarga ?? "");
         setCategoriaId(p.categoriaId);
+        setCantidadMinimaVenta(p.cantidadMinimaVenta ? String(p.cantidadMinimaVenta) : "");
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "No se pudo cargar el producto."));
   }, [id]);
@@ -97,6 +100,7 @@ export function ProductDetailClient({ id }: { id: string }) {
         descripcionCorta: descripcionCorta || null,
         descripcionLarga: descripcionLarga || null,
         categoriaId,
+        cantidadMinimaVenta: cantidadMinimaVenta ? Number(cantidadMinimaVenta) : null,
       });
       setMessage("Cambios guardados.");
       load();
@@ -159,6 +163,20 @@ export function ProductDetailClient({ id }: { id: string }) {
       {message && <Toast variant="success" message={message} />}
       {error && <Toast variant="error" message={error} />}
 
+      {product.externalSource === "aet" && (
+        <p style={{ color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)", marginBottom: "1rem" }}>
+          Viene del ERP{product.codigoInterno ? ` (código ${product.codigoInterno})` : ""}
+          {product.syncedAt ? ` · sincronizado ${new Date(product.syncedAt).toLocaleString("es-GT")}` : ""}. Precio, existencias y estado los
+          maneja la sincronización; nombre, marca, categoría y especificaciones que cambies aquí se respetan.
+        </p>
+      )}
+      {product.motivosPendientes.length > 0 && (
+        <Toast
+          variant="info"
+          message={`Pendientes de completar: ${product.motivosPendientes.map((m) => MOTIVO_PENDIENTE_ETIQUETAS[m as MotivoPendiente] ?? m).join(", ")}.`}
+        />
+      )}
+
       {canWrite && (
         <div className={shared.actions} style={{ marginBottom: "1.5rem" }}>
           {product.estado !== "activo" && (
@@ -189,6 +207,16 @@ export function ProductDetailClient({ id }: { id: string }) {
           </Select>
           <Input label="Descripción corta" value={descripcionCorta} onChange={(e) => setDescripcionCorta(e.target.value)} disabled={!canWrite} />
           <Textarea label="Descripción larga" rows={4} value={descripcionLarga} onChange={(e) => setDescripcionLarga(e.target.value)} disabled={!canWrite} />
+          <Input
+            label="Venta mínima (unidades)"
+            type="number"
+            min={1}
+            value={cantidadMinimaVenta}
+            onChange={(e) => setCantidadMinimaVenta(e.target.value)}
+            placeholder="Vacío = valor general"
+            helpText="Vacío usa la venta mínima por defecto (Sincronización ERP)."
+            disabled={!canWrite}
+          />
           {canWrite && (
             <div className={shared.actions}>
               <Button type="submit" disabled={saving}>

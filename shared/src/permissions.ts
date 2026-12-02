@@ -10,6 +10,7 @@ export type Permission =
   | "catalog:read"
   | "catalog:write"
   | "catalog:import"
+  | "catalog:sync"
   | "inventory:read"
   | "inventory:adjust"
   | "orders:read"
@@ -47,6 +48,7 @@ export function permissionsFor(role: Role): Permission[] {
       "catalog:read",
       "catalog:write",
       "catalog:import",
+      "catalog:sync",
       "inventory:read",
       "inventory:adjust",
       "orders:read",

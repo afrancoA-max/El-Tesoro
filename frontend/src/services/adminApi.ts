@@ -7,6 +7,8 @@ import type {
   AdminProductView,
   AdminUserView,
   CatalogImportSummaryView,
+  SyncRunView,
+  SyncStatusView,
   InventoryAdjustmentView,
   OrderStatus,
   Permission,
@@ -110,6 +112,8 @@ export interface ProductListParams {
   q?: string;
   categoriaId?: string;
   estado?: ProductStatus;
+  /** Sync AET: "cualquiera" o un motivo puntual (sin_precio, sin_foto...). */
+  pendiente?: string;
   page?: number;
   limit?: number;
 }
@@ -125,6 +129,7 @@ export interface ProductFormInput {
   descripcionLarga?: string | null;
   marca?: string | null;
   categoriaId: string;
+  cantidadMinimaVenta?: number | null;
 }
 export function createProduct(input: ProductFormInput) {
   return request<AdminProductView>("/admin/catalog/products", { method: "POST", body: JSON.stringify(input) });
@@ -171,6 +176,23 @@ export function reorderProductImages(productId: string, orderedImageIds: string[
 }
 export function deleteProductImage(imageId: string) {
   return request<void>(`/admin/catalog/images/${imageId}`, { method: "DELETE" });
+}
+
+// --- Sincronización con el ERP (AET) ---
+export function getSyncStatus() {
+  return request<SyncStatusView>("/admin/sync/status");
+}
+export function listSyncRuns(params: { tipo?: "catalogo" | "existencias"; limit?: number } = {}) {
+  return request<SyncRunView[]>(`/admin/sync/runs${qs(params)}`);
+}
+export function triggerSync(input: { tipo: "catalogo" | "existencias"; dryRun?: boolean; forzar?: boolean }) {
+  return request<{ disparada: boolean; run: SyncRunView | null }>("/admin/sync/run", { method: "POST", body: JSON.stringify(input) });
+}
+export function getDefaultSaleMinimum() {
+  return request<{ valor: number }>("/admin/sync/venta-minima");
+}
+export function setDefaultSaleMinimum(valor: number) {
+  return request<{ valor: number }>("/admin/sync/venta-minima", { method: "PUT", body: JSON.stringify({ valor }) });
 }
 
 // --- Importador de catálogo ---

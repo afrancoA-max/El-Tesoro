@@ -15,6 +15,8 @@ export const productInputSchema = z.object({
   marca: z.string().trim().max(120).nullable().optional(),
   categoriaId: z.string().uuid("Selecciona una categoría."),
   especificaciones: z.record(z.unknown()).nullable().optional(),
+  // Venta mínima propia; null = usa el ajuste general `venta_minima_default`.
+  cantidadMinimaVenta: z.number().int().min(1).max(999).nullable().optional(),
 });
 
 export const productEstadoSchema = z.object({
@@ -25,6 +27,8 @@ export const productListQuerySchema = z.object({
   q: z.string().trim().optional(),
   categoriaId: z.string().uuid().optional(),
   estado: z.enum(["activo", "borrador", "descontinuado"]).optional(),
+  // Sync AET: filtra "pendientes de completar" por motivo (o "cualquiera").
+  pendiente: z.enum(["cualquiera", "sin_precio", "sin_foto", "unidad_venta_invalida", "inactivo_en_erp", "sin_categoria_detallada"]).optional(),
   page: z.string().optional(),
   limit: z.string().optional(),
 });

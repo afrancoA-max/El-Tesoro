@@ -17,6 +17,8 @@
     "create-staff-user": "ts-node scripts/create-staff-user.ts",
     "backfill:precio-disponible": "ts-node scripts/backfill-precio-disponible.ts",
     "manage-banners": "ts-node scripts/manage-banners.ts",
+    "sync:catalogo": "ts-node scripts/sync-aet.ts catalogo",
+    "sync:existencias": "ts-node scripts/sync-aet.ts existencias",
     "test": "vitest run"
   },
   "dependencies": {

@@ -18,6 +18,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/inventario", label: "Inventario", description: "Ver existencias y ajustar stock con motivo.", permission: "inventory:read" },
   { href: "/admin/pedidos", label: "Pedidos", description: "Avanzar el ciclo de un pedido y consultar su historial.", permission: "orders:read" },
   { href: "/admin/reportes", label: "Reportes", description: "Ventas por rango de fechas, exportables a CSV.", permission: "reports:read" },
-  { href: "/admin/importar", label: "Importar catálogo", description: "Cargar el Excel del almacén de una sola vez.", permission: "catalog:import" },
+  { href: "/admin/sincronizacion", label: "Sincronización ERP", description: "Sincronizar el catálogo con el ERP y ver el reporte de la última corrida.", permission: "catalog:read" },
   { href: "/admin/usuarios", label: "Usuarios", description: "Crear cuentas de personal interno, asignar rol o desactivarlas.", permission: "users:manage" },
 ];

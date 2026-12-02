@@ -53,7 +53,7 @@ export async function listProductsController(req: Request, res: Response, next: 
     const query = productListQuerySchema.parse(req.query);
     const pagination = parsePagination(req.query);
     const result = await catalogAdmin.listAdminProducts(
-      { q: query.q, categoriaId: query.categoriaId, estado: query.estado as ProductStatus | undefined },
+      { q: query.q, categoriaId: query.categoriaId, estado: query.estado as ProductStatus | undefined, pendiente: query.pendiente },
       pagination,
     );
     res.json({ success: true, data: result });

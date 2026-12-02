@@ -9,6 +9,8 @@ import type { CatalogImportSummaryView } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
 import { normalizeText } from "../utils/normalizeText";
 import { resolveCategorySlug } from "../utils/categoryMapping";
+import { AppError } from "../utils/AppError";
+import { AET_SOURCE } from "../integrations/aet/constants";
 
 interface RawRow {
   Código: unknown;
@@ -100,6 +102,21 @@ export interface ImportOptions {
 }
 
 export async function importCatalogFromWorkbook(workbook: XLSX.WorkBook, options: ImportOptions): Promise<CatalogImportSummaryView> {
+  // Decisión del 2026-12-02: el API del ERP (sync AET) es la fuente de
+  // verdad del catálogo. En cuanto existe un producto sincronizado, este
+  // importador queda deshabilitado — identifica productos por número de
+  // fila, así que volver a subir el Excel después de la adopción crearía
+  // ~1,270 duplicados y pisaría precio, existencias y estado. El código se
+  // conserva por si se convierte en un "enriquecimiento editorial" (por id
+  // del API, sin tocar precio/stock/estado).
+  const syncedFromErp = await prisma.product.count({ where: { externalSource: AET_SOURCE } });
+  if (syncedFromErp > 0) {
+    throw AppError.conflict(
+      "EXCEL_IMPORT_DISABLED",
+      "El catálogo ahora se sincroniza desde el ERP; el importador de Excel está deshabilitado. Usa Catálogo › Sincronización ERP.",
+    );
+  }
+
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<RawRow>(sheet, { defval: null });
   const storage = new Storage();

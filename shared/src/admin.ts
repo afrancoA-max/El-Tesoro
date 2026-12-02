@@ -67,6 +67,12 @@ export interface AdminProductView {
   categoriaNombre: string;
   externalSource: string | null;
   syncedAt: string | null;
+  /** Sync AET: código interno del ERP (sourceCode), se repite entre productos. */
+  codigoInterno: string | null;
+  /** Sync AET: "pendientes de completar" (ver MotivoPendiente). */
+  motivosPendientes: string[];
+  /** Null = usa el valor general `venta_minima_default`. */
+  cantidadMinimaVenta: number | null;
   images: AdminProductImageView[];
   variants: AdminVariantView[];
   createdAt: string;
@@ -83,6 +89,8 @@ export interface AdminProductSummaryView {
   imagenPrincipal: string | null;
   variantCount: number;
   externalSource: string | null;
+  codigoInterno: string | null;
+  motivosPendientes: string[];
 }
 
 export interface InventoryAdjustmentReason {
@@ -197,4 +205,57 @@ export interface CatalogImportSummaryView {
   productosActualizados: number;
   rechazadas: { fila: number; codigo: string; descripcion: string; motivo: string }[];
   advertencias: { fila: number; codigo: string; mensaje: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// Sincronización con el API del ERP (AET Corp).
+// ---------------------------------------------------------------------------
+
+export type SyncTypeView = "catalogo" | "existencias";
+export type SyncRunStatusView = "en_curso" | "completada" | "abortada" | "fallida";
+
+/** Motivos por los que un producto del ERP queda en borrador (o pendiente). */
+export type MotivoPendiente =
+  | "sin_precio"
+  | "sin_foto"
+  | "unidad_venta_invalida"
+  | "inactivo_en_erp"
+  | "sin_categoria_detallada";
+
+export const MOTIVO_PENDIENTE_ETIQUETAS: Record<MotivoPendiente, string> = {
+  sin_precio: "Sin precio",
+  sin_foto: "Sin foto",
+  unidad_venta_invalida: "Unidad de venta inválida",
+  inactivo_en_erp: "Inactivo en el ERP",
+  sin_categoria_detallada: "Sin categoría detallada (solo línea)",
+};
+
+export interface SyncRunView {
+  id: string;
+  tipo: SyncTypeView;
+  origen: "programada" | "manual" | "cli";
+  estado: SyncRunStatusView;
+  dryRun: boolean;
+  forzada: boolean;
+  descargaCompleta: boolean;
+  creados: number;
+  actualizados: number;
+  sinCambios: number;
+  desactivados: number;
+  despublicados: number;
+  pendientesPorMotivo: Partial<Record<MotivoPendiente, number>>;
+  errores: { ref: string; mensaje: string }[];
+  alertas: string[];
+  resumen: Record<string, number | string | boolean>;
+  iniciadaPor: string | null;
+  iniciadaEn: string;
+  terminadaEn: string | null;
+}
+
+export interface SyncStatusView {
+  ultimaCatalogo: SyncRunView | null;
+  ultimaExistencias: SyncRunView | null;
+  enCurso: SyncRunView | null;
+  /** "inprocess" (local) o "cloudrun_job" (GCP): solo informativo para el panel. */
+  disparador: string;
 }

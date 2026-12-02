@@ -3,6 +3,7 @@ import { minMoney, stockVendible } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
 import { AppError } from "../utils/AppError";
 import { getCategoryWithDescendantIds } from "./categories.service";
+import { effectiveSaleMinimum, getDefaultSaleMinimum, publicEspecificaciones } from "./saleMinimum.service";
 import { buildPaginatedResult, PaginatedResult, PaginationParams } from "../utils/pagination";
 
 export type ProductSort = "precio_asc" | "precio_desc" | "novedad";
@@ -251,8 +252,12 @@ export async function getProductBySlug(slug: string) {
     descripcionCorta: product.descripcionCorta,
     descripcionLarga: product.descripcionLarga,
     marca: product.marca,
-    especificaciones: product.especificaciones,
+    // Sin claves internas ("_origen" del sync del ERP, etc.).
+    especificaciones: publicEspecificaciones(product.especificaciones),
     estado: product.estado,
+    // Venta mínima efectiva (propia del producto o el ajuste general): la
+    // ficha arranca el selector de cantidad aquí y el carrito la exige.
+    cantidadMinimaVenta: effectiveSaleMinimum(product.cantidadMinimaVenta, await getDefaultSaleMinimum()),
     categoria: { slug: product.categoria.slug, nombre: product.categoria.nombre },
     imagenes: product.images.map((img) => ({ url: img.url, textoAlternativo: img.textoAlternativo, orden: img.orden })),
     variantes: product.variants.map((v) => ({

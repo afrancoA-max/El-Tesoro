@@ -112,4 +112,31 @@ export const env = {
   // de almacenamiento sin importar si la foto entró por importación o por
   // el panel.
   productImagesBucket: process.env.PRODUCT_IMAGES_BUCKET ?? "eltesoro-product-images-staging",
+
+  // Sync con el API del ERP (AET Corp). Vacías a propósito: el arranque del
+  // servidor no las exige (las pruebas y el storefront no las usan); el
+  // cliente (integrations/aet/client.ts) falla con un mensaje claro si se
+  // intenta sincronizar sin ellas. La llave vive en Secret Manager en GCP y
+  // en backend/.env local — nunca en el repo ni en el frontend.
+  aetApiBaseUrl: process.env.AET_API_BASE_URL ?? "",
+  aetApiReadKey: process.env.AET_API_READ_KEY ?? "",
+  // Hosts permitidos para descargar imágenes del proveedor (lista separada
+  // por comas). Evita que el sync descargue de un host arbitrario si el API
+  // llegara a devolver una URL inesperada.
+  aetImageHosts: (process.env.AET_IMAGE_HOSTS ?? "almaceneltesoro-aetcorp.com")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean),
+  // Freno de seguridad: si una corrida fuera a despublicar más de esta
+  // fracción de los productos publicados, no se aplica nada.
+  aetMaxUnpublishRatio: Number(process.env.AET_MAX_UNPUBLISH_RATIO ?? 0.1),
+  // Existencias: horas hacia atrás de pedidos web pagados cuyas unidades se
+  // restan del stock del ERP (el ERP aún no las registra). 0 = no restar.
+  aetPaidOrdersWindowHours: Number(process.env.AET_PAID_ORDERS_WINDOW_HOURS ?? 24),
+  // Cómo dispara el panel "Sincronizar ahora": "inprocess" (local: corre en
+  // este mismo proceso) o "cloudrun_job" (GCP: ejecuta el Cloud Run Job).
+  syncTrigger: process.env.SYNC_TRIGGER ?? "inprocess",
+  syncJobName: process.env.SYNC_JOB_NAME ?? "",
+  gcpProjectId: process.env.GCP_PROJECT_ID ?? "",
+  gcpRegion: process.env.GCP_REGION ?? "us-central1",
 };

@@ -6,6 +6,7 @@ import { catalogAdminRouter } from "./catalog.admin.routes";
 import { inventoryAdminRouter } from "./inventory.admin.routes";
 import { ordersAdminRouter } from "./orders.admin.routes";
 import { reportsAdminRouter } from "./reports.admin.routes";
+import { syncAdminRouter } from "./sync.admin.routes";
 import { usersAdminRouter } from "./users.admin.routes";
 
 export const adminRouter = Router();
@@ -28,4 +29,5 @@ adminRouter.use("/catalog", catalogAdminRouter);
 adminRouter.use("/inventory", inventoryAdminRouter);
 adminRouter.use("/orders", ordersAdminRouter);
 adminRouter.use("/reports", reportsAdminRouter);
+adminRouter.use("/sync", syncAdminRouter);
 adminRouter.use("/users", usersAdminRouter);

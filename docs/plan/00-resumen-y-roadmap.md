@@ -4,6 +4,21 @@
 
 ---
 
+## Cambio de alcance — 2026-09-26: lanzamiento SIN pago en línea
+
+**Decisión del cliente:** la tienda lanza sin pasarela de pago ni FEL automática. Todo pedido entra como **solicitud de cotización** (invitado permitido); el personal contacta al cliente y cobra fuera de la plataforma (link de pago externo, transferencia o depósito con boleta adjunta). No hay afiliación con NeoNet ni FEL en la plataforma por ahora.
+
+**Efecto en el roadmap:**
+
+- El **Módulo 10 (Cotizaciones)** deja de ser un canal adicional post-lanzamiento y pasa a ser **bloqueante para el lanzamiento (09)**: es el único mecanismo de venta en fase 1. Ver `10-cotizaciones.md` reescrito con este alcance.
+- El botón "Pagar" del checkout (Módulo 06) queda reemplazado por "Solicitar cotización" para todo el tráfico, no solo como resguardo mientras no hay credenciales de pasarela.
+- El costo de envío ya no se cotiza en el sitio: se captura departamento/municipio y el personal agrega el costo al contactar al cliente, dentro de la cotización.
+- **Pagos en línea (Módulo 07) y FEL automática quedan detrás del feature flag `pagos_en_linea_habilitado` (ya existe en `paymentConfig.service.ts`, default `false` desde el 14-sep) — apagados, código intacto, sin credenciales cargadas.** No se borra ni se desmantela lo ya construido (adaptador CyberSource/NeoNet, `PaymentEvent`, campos `fel*` en `Order`); simplemente no se activa.
+- Nuevos requisitos que no estaban en el plan original: anti-spam (Turnstile + rate limit por IP) en el formulario de cotización, y evento de analítica `generate_lead` al enviar la solicitud.
+- Decisiones pendientes de este cambio (datos bancarios, vigencia, remitente/destinatarios de correo, FEL sobre cotizaciones pagadas, rol operador, reconciliación de estados, Turnstile, analítica ya instalada o no, futuro de NeoNet) están detalladas en `10-cotizaciones.md` sección 6.
+
+---
+
 ## Decisiones de negocio ya tomadas (no re-preguntar)
 
 | Decisión | Valor fijado |
@@ -42,8 +57,8 @@
 | 06 | Checkout — creación de orden (sin cobro) | 04, 05 | cart-checkout, backend-api-admin, ux-design-system |
 | 07 | Cobro en línea + FEL + confirmación | 06 | payments-integration, cart-checkout (frontera), backend-api-admin |
 | 08 | Panel de administración | 02, 06 (07 para pagos visibles) | backend-api-admin, catalog-data-model, ux-design-system (parcial) |
-| 09 | Producción en GCP + dominio — **lanzamiento B2C** | 01–08 | gcp-deployment-devops, seo-performance (auditoría pre-lanzamiento) |
-| 10 | Cotizaciones (pago por transferencia / link, estado manual) | 06, 08 | cart-checkout, backend-api-admin, payments-integration (solo links de pago) |
+| 09 | Producción en GCP + dominio — **lanzamiento B2C** | 01–08, **10** (ver cambio de alcance 2026-09-26) | gcp-deployment-devops, seo-performance (auditoría pre-lanzamiento) |
+| 10 | Cotizaciones (pago por transferencia / link, estado manual) — **único canal de venta en el lanzamiento (cambio de alcance 2026-09-26)** | 06, 08 | cart-checkout, backend-api-admin, payments-integration (solo links de pago) |
 | 11 | Portal mayorista B2B | 04, 08, 10 | catalog-data-model (precios), backend-api-admin, frontend-react-components, ux-design-system |
 | 12 | SEO y rendimiento — consolidación | Transversal; cierre tras 09 | seo-performance, gcp-deployment (CDN/caché), frontend-react-components |
 
