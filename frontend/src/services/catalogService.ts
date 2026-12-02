@@ -24,6 +24,7 @@ export function getCategoryProducts(slug: string, params: ProductQueryParams = {
     material: params.material,
     disponible: params.disponible,
     sort: params.sort,
+    ...Object.fromEntries(Object.entries(params.especificaciones ?? {}).map(([clave, valor]) => [`f.${clave}`, valor])),
   });
 }
 

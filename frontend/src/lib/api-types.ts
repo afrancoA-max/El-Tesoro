@@ -120,9 +120,17 @@ export interface BannerSummary {
   orden: number;
 }
 
+/** Filtro dinámico: una característica y sus valores (con cuántos productos tiene cada uno). */
+export interface EspecificacionFacet {
+  clave: string;
+  valores: { valor: string; cantidad: number }[];
+}
+
 export interface CategoryFacets {
   marcas: string[];
   materiales: string[];
+  /** Filtros dinámicos por características (puede no venir de un backend viejo). */
+  especificaciones?: EspecificacionFacet[];
   // NUEVO-03: texto decimal fijo, igual que `precioDesde` del listado.
   precioMin: string | null;
   precioMax: string | null;
@@ -146,5 +154,7 @@ export interface ProductQueryParams {
   marca?: string;
   material?: string;
   disponible?: boolean;
+  /** Filtros dinámicos: { "Presentación": "Caja de 12 unidades" } → ?f.Presentación=... */
+  especificaciones?: Record<string, string>;
   sort?: "precio_asc" | "precio_desc" | "novedad";
 }

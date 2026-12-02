@@ -3,7 +3,11 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import type { EspecificacionFacet } from "@/lib/api-types";
 import styles from "./FilterBar.module.css";
+
+/// Prefijo de los filtros dinámicos en la URL: ?f.Presentación=Caja%20de%2012%20unidades
+export const ESP_PARAM_PREFIX = "f.";
 
 const SORT_OPTIONS = [
   { value: "novedad", label: "Novedades" },
@@ -14,13 +18,15 @@ const SORT_OPTIONS = [
 export interface FilterBarProps {
   marcasDisponibles: string[];
   materialesDisponibles: string[];
+  /// Filtros dinámicos por características (salen de los datos del ERP).
+  especificacionesDisponibles?: EspecificacionFacet[];
   totalResultados: number;
 }
 
 // Todo filtro/orden vive en la URL (searchParams), nunca en estado que se
 // pierda al recargar — así la página es compartible y recargable con el
 // mismo resultado (criterio "Listo cuando" del Módulo 03).
-export function FilterBar({ marcasDisponibles, materialesDisponibles, totalResultados }: FilterBarProps) {
+export function FilterBar({ marcasDisponibles, materialesDisponibles, especificacionesDisponibles = [], totalResultados }: FilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -43,7 +49,12 @@ export function FilterBar({ marcasDisponibles, materialesDisponibles, totalResul
     router.push(`${pathname}?${params.toString()}`);
   }
 
-  const hasActiveFilters = Boolean(precioMin || precioMax || marca || material || disponible);
+  // Si existe el filtro "Material" clásico (tabla de atributos), no se repite
+  // la característica dinámica del mismo nombre.
+  const facetas = especificacionesDisponibles.filter((f) => !(f.clave === "Material" && materialesDisponibles.length > 0));
+  const espActivos = Array.from(searchParams.keys()).filter((k) => k.startsWith(ESP_PARAM_PREFIX));
+
+  const hasActiveFilters = Boolean(precioMin || precioMax || marca || material || disponible || espActivos.length > 0);
 
   return (
     <div className={styles.wrap}>
@@ -130,6 +141,26 @@ export function FilterBar({ marcasDisponibles, materialesDisponibles, totalResul
           </label>
         )}
 
+        {facetas.map((faceta) => {
+          const param = `${ESP_PARAM_PREFIX}${faceta.clave}`;
+          const actual = searchParams.get(param) ?? "";
+          return (
+            <label key={faceta.clave} className={styles.field}>
+              <span className={styles.fieldLabel}>{faceta.clave}</span>
+              <select className={styles.select} value={actual} onChange={(event) => updateParams({ [param]: event.target.value })}>
+                <option value="">Todos</option>
+                {faceta.valores.map((v) => (
+                  <option key={v.valor} value={v.valor}>
+                    {v.valor} ({v.cantidad})
+                  </option>
+                ))}
+                {/* Un valor elegido que ya no está en la lista (otra categoría) sigue visible. */}
+                {actual && !faceta.valores.some((v) => v.valor === actual) && <option value={actual}>{actual}</option>}
+              </select>
+            </label>
+          );
+        })}
+
         <label className={styles.checkboxField}>
           <input
             type="checkbox"
@@ -144,7 +175,14 @@ export function FilterBar({ marcasDisponibles, materialesDisponibles, totalResul
             variant="outline"
             size="sm"
             onClick={() =>
-              updateParams({ precioMin: null, precioMax: null, marca: null, material: null, disponible: null })
+              updateParams({
+                precioMin: null,
+                precioMax: null,
+                marca: null,
+                material: null,
+                disponible: null,
+                ...Object.fromEntries(espActivos.map((k) => [k, null])),
+              })
             }
           >
             Quitar filtros

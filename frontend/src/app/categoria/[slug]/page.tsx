@@ -52,6 +52,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   const marca = query.marca || undefined;
   const material = query.material || undefined;
   const disponible = query.disponible === "true" ? true : undefined;
+  // Filtros dinámicos por características: ?f.Presentación=Caja%20de%2012%20unidades
+  const especificaciones = Object.fromEntries(
+    Object.entries(query)
+      .filter((entry): entry is [string, string] => entry[0].startsWith("f.") && typeof entry[1] === "string" && entry[1] !== "")
+      .map(([k, v]) => [k.slice(2), v]),
+  );
 
   let path;
   try {
@@ -67,7 +73,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   let facets;
   try {
     [result, facets] = await Promise.all([
-      getCategoryProducts(slug, { page, sort, precioMin, precioMax, marca, material, disponible }),
+      getCategoryProducts(slug, { page, sort, precioMin, precioMax, marca, material, disponible, especificaciones }),
       getCategoryFacets(slug),
     ]);
   } catch (error) {
@@ -101,7 +107,12 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
       <h1 className={styles.title}>{current.nombre}</h1>
       {current.descripcion && <p className={styles.description}>{current.descripcion}</p>}
 
-      <FilterBar marcasDisponibles={facets.marcas} materialesDisponibles={facets.materiales} totalResultados={result.total} />
+      <FilterBar
+        marcasDisponibles={facets.marcas}
+        materialesDisponibles={facets.materiales}
+        especificacionesDisponibles={facets.especificaciones ?? []}
+        totalResultados={result.total}
+      />
       <ProductGrid products={result.items} />
       <Pagination page={result.page} totalPages={result.totalPages} />
     </main>

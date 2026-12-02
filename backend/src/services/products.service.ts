@@ -14,6 +14,10 @@ export interface ProductListFilters {
   marca?: string;
   material?: string;
   disponible?: boolean;
+  /// Filtros dinámicos por características (`Product.especificaciones`):
+  /// [{ clave: "Presentación", valor: "Caja de 12 unidades" }]. Todos deben
+  /// cumplirse (AND).
+  especificaciones?: { clave: string; valor: string }[];
   sort: ProductSort;
 }
 
@@ -118,7 +122,14 @@ function buildProductListWhere(
           },
         }
       : {}),
-    ...(variantConditions.length > 0 ? { AND: variantConditions } : {}),
+    ...(variantConditions.length > 0 || (filters.especificaciones?.length ?? 0) > 0
+      ? {
+          AND: [
+            ...variantConditions,
+            ...(filters.especificaciones ?? []).map((f) => ({ especificaciones: { path: [f.clave], equals: f.valor } })),
+          ],
+        }
+      : {}),
   };
 }
 
@@ -151,9 +162,19 @@ export async function listProductsByCategory(
   return buildPaginatedResult(items.map(toSummary), total, pagination);
 }
 
+/// Filtro dinámico: una característica de los productos de la categoría con
+/// sus valores y cuántos productos tienen cada uno.
+export interface EspecificacionFacet {
+  clave: string;
+  valores: { valor: string; cantidad: number }[];
+}
+
 export interface CategoryFacets {
   marcas: string[];
   materiales: string[];
+  /// Filtros dinámicos: salen solos de `especificaciones` (lo que trae el ERP:
+  /// Presentación hoy; Material, Capacidad, Medida... cuando el ERP los llene).
+  especificaciones: EspecificacionFacet[];
   // NUEVO-03: texto decimal fijo, igual que `precioDesde` en el listado —
   // antes salían como `number` (único rincón de las facetas con ese tipo).
   precioMin: string | null;
@@ -169,7 +190,7 @@ export async function getCategoryFacets(categorySlug: string): Promise<CategoryF
   const { categoryId, descendantIds } = await getCategoryWithDescendantIds(categorySlug);
   const categoriaId = { in: [categoryId, ...descendantIds] };
 
-  const [marcasGroup, materiales, precioAgg] = await Promise.all([
+  const [marcasGroup, materiales, precioAgg, especificaciones] = await Promise.all([
     prisma.product.groupBy({
       by: ["marca"],
       where: { estado: "activo", categoriaId, marca: { not: null } },
@@ -187,15 +208,61 @@ export async function getCategoryFacets(categorySlug: string): Promise<CategoryF
       _min: { precioDesde: true },
       _max: { precioDesde: true },
     }),
+    getEspecificacionFacets([categoryId, ...descendantIds]),
   ]);
 
   return {
     marcas: marcasGroup.map((g) => g.marca).filter((m): m is string => Boolean(m)).sort(),
     materiales: materiales.map((m) => m.valor).sort(),
+    especificaciones,
     // .toFixed(2), no .toString(): decimal.js recorta ceros de cola.
     precioMin: precioAgg._min.precioDesde?.toFixed(2) ?? null,
     precioMax: precioAgg._max.precioDesde?.toFixed(2) ?? null,
   };
+}
+
+// Características que nunca sirven como filtro (identifican un solo producto).
+const ESPECIFICACIONES_NO_FILTRABLES = new Set(["Código"]);
+// Orden preferido; las demás van después, en orden alfabético.
+const ORDEN_FACETAS = ["Presentación", "Material", "Color", "Capacidad", "Medida", "Unidades por empaque", "Subcategoría"];
+const MAX_VALORES_POR_FACETA = 40;
+
+const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+
+/// Filtros dinámicos de una categoría: cada clave de `especificaciones`
+/// (texto, no interna) se vuelve filtro si tiene al menos 2 valores y alguno
+/// se repite en 2+ productos (si cada producto tiene un valor distinto, no
+/// filtra nada útil). Se calcula en SQL sobre todos los productos activos.
+export async function getEspecificacionFacets(categoryIds: string[]): Promise<EspecificacionFacet[]> {
+  const rows = await prisma.$queryRaw<{ clave: string; valor: string; cantidad: number }[]>`
+    SELECT kv.key AS clave, kv.value #>> '{}' AS valor, COUNT(*)::int AS cantidad
+    FROM products p, jsonb_each(p.especificaciones) AS kv
+    WHERE p.estado = 'activo'
+      AND p."categoriaId" = ANY(${categoryIds})
+      AND jsonb_typeof(p.especificaciones) = 'object'
+      AND jsonb_typeof(kv.value) = 'string'
+      AND left(kv.key, 1) <> '_'
+    GROUP BY 1, 2`;
+
+  const porClave = new Map<string, { valor: string; cantidad: number }[]>();
+  for (const r of rows) {
+    if (ESPECIFICACIONES_NO_FILTRABLES.has(r.clave) || !r.valor.trim()) continue;
+    const list = porClave.get(r.clave) ?? [];
+    list.push({ valor: r.valor, cantidad: r.cantidad });
+    porClave.set(r.clave, list);
+  }
+
+  const facets: EspecificacionFacet[] = [];
+  for (const [clave, valores] of porClave) {
+    if (valores.length < 2 || valores.length > MAX_VALORES_POR_FACETA) continue;
+    if (!valores.some((v) => v.cantidad >= 2)) continue;
+    facets.push({ clave, valores: valores.sort((a, b) => collator.compare(a.valor, b.valor)) });
+  }
+  const rank = (c: string) => {
+    const i = ORDEN_FACETAS.indexOf(c);
+    return i === -1 ? ORDEN_FACETAS.length : i;
+  };
+  return facets.sort((a, b) => rank(a.clave) - rank(b.clave) || collator.compare(a.clave, b.clave));
 }
 
 export async function getProductBySlug(slug: string) {

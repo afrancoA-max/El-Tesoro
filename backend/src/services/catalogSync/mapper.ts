@@ -7,7 +7,9 @@ import type { CategoryTree } from "./categoryTree";
 // Mapeo puro (sin base de datos) de un producto del API a nuestro modelo.
 // Subir MAPPER_VERSION cuando cambie la forma de mapear: cambia el hash de
 // todos los productos y la siguiente corrida los reescribe.
-export const MAPPER_VERSION = 1;
+// v2 (2026-12-02): reprocesa todo para aplicar la limpieza de fotos viejas
+// del mapa del proveedor (ver fotoDuplicadaDelErp en catalogSync.service).
+export const MAPPER_VERSION = 2;
 
 /// Clave de `especificaciones` reservada para datos del ERP que no se
 /// muestran en la ficha (la API pública y ProductViewer omiten las claves
