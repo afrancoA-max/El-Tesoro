@@ -332,6 +332,35 @@ describe("Sync del catálogo AET — adopción de productos del Excel", () => {
     expect(await prisma.product.count({ where: { externalSource: "excel_almacen_2026" } })).toBe(0);
   });
 
+  it("al adoptar, quita la foto vieja idéntica a la del ERP y conserva las fotos extra después de la del ERP", async () => {
+    const categoria = await prisma.category.findUniqueOrThrow({ where: { slug: "aluminio" } });
+    const bucket = "https://storage.googleapis.com/diginet-eltesoro-stg-media/productos-aet";
+    await prisma.product.create({
+      data: {
+        slug: "olla-s102",
+        nombre: "Olla de aluminio no. 102",
+        estado: "activo",
+        categoriaId: categoria.id,
+        externalSource: "excel_almacen_2026",
+        externalId: "8",
+        rawPayload: { Código: "S102" },
+        variants: { create: { sku: "IMP-S102-8", precio: "100.00", inventory: { create: { cantidadDisponible: 1 } } } },
+        images: {
+          create: [
+            { url: `${bucket}/102_1.jpg`, orden: 0 },
+            { url: `${bucket}/102_2.png`, orden: 1 },
+          ],
+        },
+      },
+    });
+
+    await sync(baseData());
+
+    const olla = await byExt(102);
+    expect(olla.images.map((i) => i.urlOrigen ?? i.url)).toEqual([imageUrl(102), `${bucket}/102_2.png`]);
+    expect(olla.variants[0].imagenPrincipalId).toBe(olla.images[0].id);
+  });
+
   it("el importador de Excel queda deshabilitado una vez que hay productos del ERP", async () => {
     await sync(baseData());
     const { importCatalogFromWorkbook } = await import("../src/services/catalogImport.service");

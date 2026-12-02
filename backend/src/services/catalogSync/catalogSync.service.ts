@@ -46,6 +46,21 @@ export const EXCEL_SOURCE = "excel_almacen_2026";
 /// Fotos que subió el importador de Excel: `productos/{fila}-{n}.{ext}`.
 const EXCEL_IMAGE_PATH = /\/productos\/\d+-\d+\.[a-z]+$/i;
 
+/// Fotos que ya existían en el bucket y son copia de la foto que ahora trae
+/// el ERP, así que se quitan para no mostrarla dos veces:
+///  - las del importador de Excel (solo al adoptar);
+///  - la primera de la carga por mapa del proveedor (`productos-aet/{id}_1.*`
+///    o `productos-aet/{id}.*`): verificado el 2026-12-02 en 40/40 productos
+///    que es byte por byte la misma foto del API. Las demás (`{id}_2`,
+///    `{id}_3`...) son fotos extra que el API no trae y se conservan, después
+///    de las del ERP.
+/// Si el ERP no trae fotos, no se quita nada.
+export function fotoDuplicadaDelErp(url: string, aetId: number, adopting: boolean, erpTieneFotos: boolean): boolean {
+  if (!erpTieneFotos) return false;
+  if (adopting && EXCEL_IMAGE_PATH.test(url)) return true;
+  return new RegExp(`/productos-aet/${aetId}(?:_1)?\\.[a-z0-9]+$`, "i").test(url);
+}
+
 export interface CatalogSyncOptions {
   origen: SyncTrigger;
   userId?: string | null;
@@ -226,7 +241,7 @@ async function buildPlan(
     }
 
     const valores = (current.valoresOrigen as ValoresOrigen | null) ?? {};
-    const manualImages = current.images.filter((i) => !i.urlOrigen && !(adopting && images.length > 0 && EXCEL_IMAGE_PATH.test(i.url)));
+    const manualImages = current.images.filter((i) => !i.urlOrigen && !fotoDuplicadaDelErp(i.url, p.id, adopting, images.length > 0));
     const evaluation = evaluatePublication({
       erpActivo: mapped.erpActivo,
       precio: mapped.precio,
@@ -401,11 +416,11 @@ async function writeImages(
   nombre: string,
   current: CurrentProduct | null,
   desired: ReturnType<typeof resolveImages>["desired"],
-  dropExcelImages: boolean,
+  esDuplicada: (url: string) => boolean,
 ): Promise<number> {
   const currentImages = current?.images ?? [];
   const keepOrigen = new Set(desired.map((d) => d.urlOrigen));
-  const toDelete = currentImages.filter((i) => (i.urlOrigen && !keepOrigen.has(i.urlOrigen)) || (dropExcelImages && !i.urlOrigen && EXCEL_IMAGE_PATH.test(i.url)));
+  const toDelete = currentImages.filter((i) => (i.urlOrigen && !keepOrigen.has(i.urlOrigen)) || (!i.urlOrigen && esDuplicada(i.url)));
   if (toDelete.length > 0) await tx.productImage.deleteMany({ where: { id: { in: toDelete.map((i) => i.id) } } });
   const deleted = new Set(toDelete.map((i) => i.id));
 
@@ -442,7 +457,8 @@ async function applyChange(
   if (!categoria) throw new Error(`categoría ${mapped.categoryKey} no resuelta`);
 
   const images = sinImagenes ? null : resolveImages(change, uploaded);
-  const manualCount = (current?.images ?? []).filter((i) => !i.urlOrigen && !(change.adopting && mapped.images.length > 0 && EXCEL_IMAGE_PATH.test(i.url))).length;
+  const esDuplicada = (url: string) => fotoDuplicadaDelErp(url, mapped.aetId, change.adopting, mapped.images.length > 0);
+  const manualCount = (current?.images ?? []).filter((i) => !i.urlOrigen && !esDuplicada(i.url)).length;
   const tieneFoto = images ? images.desired.length + manualCount > 0 : mapped.images.length > 0 || manualCount > 0;
 
   const valores = (current?.valoresOrigen as ValoresOrigen | null) ?? {};
@@ -557,7 +573,7 @@ async function applyChange(
         }
       }
 
-      if (images) await writeImages(tx, productId, variantId, nombre, current, images.desired, change.adopting && mapped.images.length > 0);
+      if (images) await writeImages(tx, productId, variantId, nombre, current, images.desired, esDuplicada);
     },
     { timeout: 30_000 },
   );
