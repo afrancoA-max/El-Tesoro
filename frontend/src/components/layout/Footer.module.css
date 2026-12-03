@@ -20,8 +20,12 @@
 }
 
 .logo {
-  height: 48px;
+  height: 72px;
   width: auto;
+  /* Sin esto, .brand (flex en columna) estira la imagen a todo el ancho y
+     el logo cuadrado se veía como una franja aplastada. */
+  align-self: flex-start;
+  border-radius: var(--radius-sm);
 }
 
 .tagline {

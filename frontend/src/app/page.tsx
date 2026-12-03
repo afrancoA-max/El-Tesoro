@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/catalog/ErrorState";
 import { getCategoryTree, getCategoryProducts, getBanners } from "@/services/catalogService";
 import { BannerSummary, CategoryNode, ProductListItem } from "@/lib/api-types";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { brandLogo } from "@/lib/brandLogos";
 import bannerGridStyles from "@/components/home/BannerGrid.module.css";
 import styles from "./page.module.css";
 
@@ -51,9 +52,16 @@ async function loadHomeData() {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 10);
 
-  const brands = Array.from(
-    new Set(sections.flatMap(({ products }) => products.map((p) => p.marca).filter((m): m is string => Boolean(m)))),
-  ).slice(0, 8);
+  // Si hay marcas con logo, la franja muestra solo esas (mezclar logos con
+  // placas de texto se ve disparejo, y el ERP trae marcas genéricas como
+  // "CHINOS"); sin ninguna con logo, cae a los nombres.
+  const allBrands = Array.from(
+    new Set(
+      sections.flatMap(({ products }) => products.map((p) => p.marca?.trim()).filter((m): m is string => Boolean(m))),
+    ),
+  );
+  const withLogo = allBrands.filter((b) => brandLogo(b));
+  const brands = (withLogo.length > 0 ? withLogo : allBrands).slice(0, 8);
 
   // Bloques con imagen para los banners: se toma de secciones distintas para
   // no repetir siempre la misma foto de producto.
