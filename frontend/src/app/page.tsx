@@ -12,6 +12,7 @@ import { getCategoryTree, getCategoryProducts, getBanners } from "@/services/cat
 import { BannerSummary, CategoryNode, ProductListItem } from "@/lib/api-types";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { brandLogo } from "@/lib/brandLogos";
+import { CATEGORY_IMAGES, HERO_IMAGES } from "@/lib/homeImages";
 import bannerGridStyles from "@/components/home/BannerGrid.module.css";
 import styles from "./page.module.css";
 
@@ -42,10 +43,16 @@ async function loadHomeData() {
   const showcaseItems: CategoryShowcaseItem[] = sections.map(({ department, products }) => ({
     slug: department.slug,
     nombre: department.nombre,
-    imagen: products.find((item) => item.imagenPrincipal)?.imagenPrincipal ?? null,
+    imagen:
+      CATEGORY_IMAGES[department.slug] ??
+      products.find((item) => item.imagenPrincipal)?.imagenPrincipal ??
+      null,
   }));
 
-  const heroImages = showcaseItems.map((item) => item.imagen).filter((img): img is string => Boolean(img));
+  const heroImages =
+    HERO_IMAGES.length > 0
+      ? HERO_IMAGES
+      : showcaseItems.map((item) => item.imagen).filter((img): img is string => Boolean(img));
 
   const novedades: ProductListItem[] = sections
     .flatMap(({ products }) => products.slice(0, 3))
