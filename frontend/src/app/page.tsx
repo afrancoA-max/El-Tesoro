@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Metadata } from "next";
 import { Hero } from "@/components/home/Hero";
 import { CategoryShowcase, CategoryShowcaseItem } from "@/components/home/CategoryShowcase";
@@ -6,7 +7,6 @@ import { BrandsStrip } from "@/components/home/BrandsStrip";
 import { Banner } from "@/components/home/Banner";
 import { CategoryRail } from "@/components/home/CategoryRail";
 import { NewsletterPopup } from "@/components/home/NewsletterPopup";
-import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { ErrorState } from "@/components/catalog/ErrorState";
 import { getCategoryTree, getCategoryProducts, getBanners } from "@/services/catalogService";
 import { BannerSummary, CategoryNode, ProductListItem } from "@/lib/api-types";
@@ -22,6 +22,28 @@ export const metadata: Metadata = {
     "Almacén El Tesoro: ollas, sartenes, electrodomésticos pequeños, cristalería y menaje de mesa para tu cocina y tu hogar, con envíos en Guatemala.",
   alternates: { canonical: SITE_URL },
 };
+
+/** Cada cuántos carriles de categoría se intercala un par de banners medianos. */
+const RAILS_BETWEEN_PAIRS = 2;
+
+function HalfBannerPair({ pair }: { pair: BannerSummary[] }) {
+  return (
+    <div className={bannerGridStyles.grid}>
+      {pair.map((banner, i) => (
+        <Banner
+          key={banner.id}
+          title={banner.titulo}
+          subtitle={banner.subtitulo ?? undefined}
+          ctaLabel="Ver más"
+          href={banner.enlace}
+          image={banner.imagenUrl}
+          tone={i === 0 ? "gold" : "navy"}
+          size="half"
+        />
+      ))}
+    </div>
+  );
+}
 
 interface DepartmentSection {
   department: CategoryNode;
@@ -57,7 +79,7 @@ async function loadHomeData() {
   const novedades: ProductListItem[] = sections
     .flatMap(({ products }) => products.slice(0, 3))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 10);
+    .slice(0, 8);
 
   // Si hay marcas con logo, la franja muestra solo esas (mezclar logos con
   // placas de texto se ve disparejo, y el ERP trae marcas genéricas como
@@ -116,6 +138,9 @@ export default async function HomePage() {
   for (let i = 0; i < manualRest.length; i += 2) {
     manualHalfPairs.push(manualRest.slice(i, i + 2));
   }
+  const [firstHalfPair, ...laterHalfPairs] = manualHalfPairs;
+  const pairSlots = Math.floor(restSections.length / RAILS_BETWEEN_PAIRS);
+  const leftoverHalfPairs = laterHalfPairs.slice(pairSlots);
 
   return (
     <main className={styles.main}>
@@ -151,30 +176,13 @@ export default async function HomePage() {
             </div>
           )}
 
-      {data.novedades.length > 0 && (
-        <section className={styles.novedades}>
-          <h2 className={styles.novedadesTitle}>Novedades</h2>
-          <ProductGrid products={data.novedades} />
-        </section>
-      )}
+      {/* Carril deslizable (dedo en celular, barra en computadora), igual que
+          los de cada categoría: con dos filas de cuadrícula ocupaba demasiado
+          en celular. */}
+      <CategoryRail title="Novedades" products={data.novedades} />
 
       {usingManualBanners
-        ? manualHalfPairs.map((pair, index) => (
-            <div key={pair.map((b) => b.id).join("-") || index} className={bannerGridStyles.grid}>
-              {pair.map((banner, i) => (
-                <Banner
-                  key={banner.id}
-                  title={banner.titulo}
-                  subtitle={banner.subtitulo ?? undefined}
-                  ctaLabel="Ver más"
-                  href={banner.enlace}
-                  image={banner.imagenUrl}
-                  tone={i === 0 ? "gold" : "navy"}
-                  size="half"
-                />
-              ))}
-            </div>
-          ))
+        ? firstHalfPair && <HalfBannerPair pair={firstHalfPair} />
         : bannerB &&
           bannerC && (
             <div className={bannerGridStyles.grid}>
@@ -197,13 +205,26 @@ export default async function HomePage() {
             </div>
           )}
 
-      {restSections.map(({ department, products }) => (
-        <CategoryRail
-          key={department.slug}
-          title={department.nombre}
-          viewAllHref={`/categoria/${department.slug}`}
-          products={products}
-        />
+      {restSections.map(({ department, products }, index) => {
+        // Los demás pares de banners medianos van intercalados entre los
+        // carriles (uno cada 2: el primero después de Termos) en vez de
+        // amontonarse todos juntos después de Novedades.
+        const pair = (index + 1) % RAILS_BETWEEN_PAIRS === 0 ? laterHalfPairs[(index + 1) / RAILS_BETWEEN_PAIRS - 1] : undefined;
+        return (
+          <Fragment key={department.slug}>
+            <CategoryRail
+              title={department.nombre}
+              viewAllHref={`/categoria/${department.slug}`}
+              products={products}
+            />
+            {pair && <HalfBannerPair pair={pair} />}
+          </Fragment>
+        );
+      })}
+
+      {/* Si hay más pares que espacios entre carriles, van al final. */}
+      {leftoverHalfPairs.map((pair) => (
+        <HalfBannerPair key={pair.map((b) => b.id).join("-")} pair={pair} />
       ))}
 
       <TrustBadges />
