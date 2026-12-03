@@ -13,10 +13,11 @@ export function Footer({ categoryTree }: FooterProps) {
       <div className={styles.inner}>
         <div className={styles.brand}>
           <Image
-            src="/eltesoro-logo.png"
+            src="/eltesoro-logo-horizontal.png"
             alt="Almacén El Tesoro"
-            width={160}
-            height={160}
+            width={960}
+            height={368}
+            sizes="200px"
             className={styles.logo}
           />
           <p className={styles.tagline}>
@@ -26,8 +27,8 @@ export function Footer({ categoryTree }: FooterProps) {
           <SocialLinks />
         </div>
 
-        <div className={styles.columns}>
-          <div>
+        <nav className={styles.columns} aria-label="Pie de página">
+          <div className={styles.categories}>
             <p className={styles.columnTitle}>Categorías</p>
             {categoryTree.map((department) => (
               <a key={department.slug} className={styles.link} href={`/categoria/${department.slug}`}>
@@ -59,9 +60,11 @@ export function Footer({ categoryTree }: FooterProps) {
               Política de privacidad
             </a>
           </div>
-        </div>
+        </nav>
       </div>
-      <div className={styles.bottom}>© {new Date().getFullYear()} Almacén El Tesoro. Guatemala.</div>
+      <div className={styles.bottom}>
+        <p className={styles.bottomInner}>© {new Date().getFullYear()} Almacén El Tesoro. Guatemala.</p>
+      </div>
     </footer>
   );
 }
