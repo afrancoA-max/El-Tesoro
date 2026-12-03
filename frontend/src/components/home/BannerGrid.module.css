@@ -1,5 +1,8 @@
 .grid {
   max-width: 1280px;
+  /* Sin width: 100% la fila se encoge al contenido dentro del main (flex en
+     columna) y cada par de banners quedaba de distinto ancho. */
+  width: 100%;
   margin: 0 auto;
   padding: var(--space-4);
   display: grid;
