@@ -30,6 +30,12 @@
   animation: fadeUp 700ms ease both;
 }
 
+.logo {
+  width: 240px;
+  height: auto;
+  margin-bottom: var(--space-2);
+}
+
 .title {
   font-size: var(--font-size-2xl);
   color: var(--color-text-on-navy);
@@ -109,6 +115,10 @@
 
   .copy {
     flex: 1;
+  }
+
+  .logo {
+    width: 340px;
   }
 
   /* Mismo tamaño de foto que la versión de 2 columnas (~236px de lado) —

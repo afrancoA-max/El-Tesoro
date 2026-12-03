@@ -18,6 +18,18 @@ export function Hero({ images, primaryCategorySlug }: HeroProps) {
     <section className={styles.hero}>
       <div className={styles.glow} aria-hidden="true" />
       <div className={styles.copy}>
+        {/* Logo horizontal con fondo transparente (sale del PNG de 3000 px que
+            entregó el negocio, sin el fondo azul) para que se lea sobre el
+            navy de la sección. */}
+        <Image
+          src="/eltesoro-logo-horizontal.png"
+          alt="Almacén El Tesoro"
+          width={960}
+          height={368}
+          priority
+          sizes="(min-width: 1024px) 340px, 240px"
+          className={styles.logo}
+        />
         <h1 className={styles.title}>
           Todo para tu <span className={styles.accent}>cocina</span> y tu hogar
         </h1>
