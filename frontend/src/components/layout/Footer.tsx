@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { CategoryNode } from "@/lib/api-types";
+import { SocialLinks } from "./SocialLinks";
 import styles from "./Footer.module.css";
 
 export interface FooterProps {
@@ -22,6 +23,7 @@ export function Footer({ categoryTree }: FooterProps) {
             Productos para el hogar y la cocina en Guatemala: ollas, sartenes, electrodomésticos,
             cristalería y más.
           </p>
+          <SocialLinks />
         </div>
 
         <div className={styles.columns}>

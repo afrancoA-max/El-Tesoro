@@ -36,3 +36,50 @@
   text-transform: uppercase;
   font-size: var(--font-size-sm);
 }
+
+.row {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* Los logos son cuadrados y varios traen su propio fondo de color: se
+   muestran completos en una tarjeta cuadrada, sin recortarlos. */
+.logoTile {
+  flex: 0 0 auto;
+  width: 112px;
+  height: 112px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #fff;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.logoTile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 34, 66, 0.12);
+}
+
+.logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 640px) {
+  .logoTile {
+    width: 88px;
+    height: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logoTile {
+    transition: none;
+  }
+  .logoTile:hover {
+    transform: none;
+  }
+}
