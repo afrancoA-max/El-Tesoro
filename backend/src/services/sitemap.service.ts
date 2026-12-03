@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { visibleProductWhere } from "./storefrontVisibility.service";
 
 export interface SitemapEntry {
   slug: string;
@@ -17,10 +18,11 @@ export interface SitemapData {
 // subcategoría, mismo criterio que CAT-09) y TODOS los productos activos,
 // cada uno con su `updatedAt` real.
 export async function getSitemapData(): Promise<SitemapData> {
+  const visible = await visibleProductWhere();
   const [categories, productCounts, products] = await Promise.all([
     prisma.category.findMany({ select: { id: true, slug: true, parentId: true, updatedAt: true } }),
-    prisma.product.groupBy({ by: ["categoriaId"], where: { estado: "activo" }, _count: true }),
-    prisma.product.findMany({ where: { estado: "activo" }, select: { slug: true, updatedAt: true } }),
+    prisma.product.groupBy({ by: ["categoriaId"], where: visible, _count: true }),
+    prisma.product.findMany({ where: visible, select: { slug: true, updatedAt: true } }),
   ]);
 
   const ownCountByCategory = new Map(productCounts.map((c) => [c.categoriaId, c._count]));

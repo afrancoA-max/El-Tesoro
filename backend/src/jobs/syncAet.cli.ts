@@ -15,6 +15,7 @@ import type { SyncRunView } from "@el-tesoro/shared";
 import { prisma } from "../config/prisma";
 import { runCatalogSync } from "../services/catalogSync/catalogSync.service";
 import { getPrecioTemporal, setPrecioTemporal } from "../services/catalogSync/precioTemporal";
+import { getOcultarSinExistencia, setOcultarSinExistencia } from "../services/storefrontVisibility.service";
 import { runStockSync } from "../services/catalogSync/stockSync.service";
 import { SyncInProgressError } from "../services/catalogSync/syncRuns";
 
@@ -60,8 +61,25 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  // Ocultar en la tienda los productos sin existencia (efecto inmediato):
+  //   ocultar-sin-existencia on | off   (sin valor → muestra el actual)
+  if (tipo === "ocultar-sin-existencia") {
+    const valor = process.argv[3];
+    if (valor === undefined) {
+      console.log((await getOcultarSinExistencia()) ? "La tienda oculta los productos sin existencia." : "La tienda muestra también los productos sin existencia.");
+      return 0;
+    }
+    if (valor !== "on" && valor !== "off") {
+      console.error("Uso: ocultar-sin-existencia on|off");
+      return 2;
+    }
+    const nuevo = await setOcultarSinExistencia(valor === "on");
+    console.log(nuevo ? "Listo: la tienda oculta los productos sin existencia." : "Listo: la tienda vuelve a mostrar los productos sin existencia.");
+    return 0;
+  }
+
   if (tipo !== "catalogo" && tipo !== "existencias") {
-    console.error("Uso: ts-node scripts/sync-aet.ts <catalogo|existencias> [--dry-run] [--forzar] [--sin-imagenes]  |  precio-temporal [monto|off]");
+    console.error("Uso: ts-node scripts/sync-aet.ts <catalogo|existencias> [--dry-run] [--forzar] [--sin-imagenes]  |  precio-temporal [monto|off]  |  ocultar-sin-existencia [on|off]");
     return 2;
   }
   const origenArg = arg("origen");

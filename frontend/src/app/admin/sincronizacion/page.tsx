@@ -182,6 +182,7 @@ export default function AdminSyncPage() {
   const [savingMinimo, setSavingMinimo] = useState(false);
   const [precioTemporal, setPrecioTemporalInput] = useState<string>("");
   const [savingTemporal, setSavingTemporal] = useState(false);
+  const [savingOcultar, setSavingOcultar] = useState(false);
 
   // Cambiar `reloadKey` vuelve a pedir estado + historial.
   const [reloadKey, setReloadKey] = useState(0);
@@ -261,6 +262,20 @@ export default function AdminSyncPage() {
       setError(err instanceof ApiError ? err.message : "No se pudo guardar el precio temporal.");
     } finally {
       setSavingTemporal(false);
+    }
+  }
+
+  async function saveOcultarSinExistencia(valor: boolean) {
+    setSavingOcultar(true);
+    setError(null);
+    try {
+      const r = await adminApi.setOcultarSinExistencia(valor);
+      setInfo(r.valor ? "Listo: la tienda ya no muestra los productos sin existencia." : "Listo: la tienda vuelve a mostrar los productos sin existencia (como agotados).");
+      reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "No se pudo guardar el ajuste.");
+    } finally {
+      setSavingOcultar(false);
     }
   }
 
@@ -359,6 +374,29 @@ export default function AdminSyncPage() {
               </Button>
             )}
           </div>
+        </div>
+      )}
+
+      {status && (
+        <div className={shared.section}>
+          <h2 className={shared.sectionTitle}>Productos sin existencia</h2>
+          <p style={{ marginBottom: "1rem", color: "var(--color-text-secondary)" }}>
+            {status.ocultarSinExistencia
+              ? "La tienda OCULTA los productos sin existencia: no salen en listados, búsqueda ni ficha. Siguen activos aquí en el panel y vuelven a aparecer solos cuando reciben existencia."
+              : "La tienda muestra los productos sin existencia como \"Agotado\"."}
+          </p>
+          {canEditMinimum && (
+            <div className={shared.actions}>
+              <Button
+                size="sm"
+                variant={status.ocultarSinExistencia ? "outline" : "primary"}
+                onClick={() => saveOcultarSinExistencia(!status.ocultarSinExistencia)}
+                disabled={savingOcultar}
+              >
+                {status.ocultarSinExistencia ? "Mostrarlos como agotados" : "Ocultarlos de la tienda"}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
