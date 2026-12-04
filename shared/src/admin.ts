@@ -154,6 +154,8 @@ export interface AdminOrderDetailView extends AdminOrderSummaryView {
   direccionEnvio: OrderAddressSnapshot | null;
   guiaEnvio: string | null;
   motivoCancelacion: string | null;
+  /// Módulo 10: cotización de la que nació el pedido (null si vino del checkout).
+  cotizacion: { id: string; numero: string } | null;
   items: {
     id: string;
     nombreProducto: string;

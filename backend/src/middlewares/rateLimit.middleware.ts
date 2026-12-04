@@ -130,3 +130,26 @@ export const passwordResetRateLimiter = rateLimit({
   keyGenerator: ipKeyGeneratorFor,
   message: { success: false, error: { code: "TOO_MANY_ATTEMPTS", message: "Demasiados intentos. Intenta de nuevo en unos minutos." } },
 });
+
+/// Módulo 10 — límite de solicitudes de cotización por IP (anti-spam, junto
+/// con Turnstile). Fábrica además del singleton para poder probar el límite
+/// real en las pruebas (el singleton, como todos, se salta bajo NODE_ENV=test).
+export function createQuoteRequestRateLimiter(opts: { limit: number; windowMs?: number; skipInTests?: boolean }) {
+  return rateLimit({
+    windowMs: opts.windowMs ?? 15 * 60 * 1000,
+    validate: RATE_LIMIT_VALIDATE,
+    limit: opts.limit,
+    standardHeaders: true,
+    skip: opts.skipInTests === false ? undefined : skipInTests,
+    legacyHeaders: false,
+    keyGenerator: ipKeyGeneratorFor,
+    message: {
+      success: false,
+      error: { code: "TOO_MANY_ATTEMPTS", message: "Recibimos varias solicitudes desde tu conexión. Intenta de nuevo en unos minutos." },
+    },
+  });
+}
+
+export const quoteRequestRateLimiter = createQuoteRequestRateLimiter({ limit: env.quoteRequestRateLimit });
+
+export { resolveClientIp };

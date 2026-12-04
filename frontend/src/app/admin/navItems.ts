@@ -16,6 +16,7 @@ export interface AdminNavItem {
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/productos", label: "Catálogo", description: "Crear, editar, publicar o desactivar productos y categorías.", permission: "catalog:read" },
   { href: "/admin/inventario", label: "Inventario", description: "Ver existencias y ajustar stock con motivo.", permission: "inventory:read" },
+  { href: "/admin/cotizaciones", label: "Cotizaciones", description: "Revisar solicitudes, enviar cotizaciones con PDF y registrar pagos.", permission: "quotes:read" },
   { href: "/admin/pedidos", label: "Pedidos", description: "Avanzar el ciclo de un pedido y consultar su historial.", permission: "orders:read" },
   { href: "/admin/reportes", label: "Reportes", description: "Ventas por rango de fechas, exportables a CSV.", permission: "reports:read" },
   { href: "/admin/sincronizacion", label: "Sincronización ERP", description: "Sincronizar el catálogo con el ERP y ver el reporte de la última corrida.", permission: "catalog:read" },

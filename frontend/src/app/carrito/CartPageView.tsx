@@ -5,10 +5,14 @@ import { formatCurrency } from "@/lib/format";
 import { LinkButton } from "@/components/ui";
 import { EmptyState } from "@/components/catalog/EmptyState";
 import { CartItemRow } from "@/components/cart/CartItemRow";
+import { useOnlinePaymentsEnabled } from "@/lib/useOnlinePayments";
 import styles from "./page.module.css";
 
 export function CartPageView() {
   const { cart, status, updateQuantity, acknowledgePriceChange, removeItem } = useCart();
+  // Módulo 10: con el pago en línea apagado (lanzamiento), "Solicitar
+  // cotización" reemplaza "Proceder al checkout"; encendido, conviven.
+  const pagosEnLinea = useOnlinePaymentsEnabled();
 
   return (
     <main className={styles.main}>
@@ -52,13 +56,26 @@ export function CartPageView() {
               <span>{cart.totalUnidades} {cart.totalUnidades === 1 ? "producto" : "productos"}</span>
               <span>{formatCurrency(cart.subtotal)}</span>
             </div>
-            <p className={styles.summaryNote}>Precios con IVA incluido. El envío se calcula en el checkout.</p>
+            <p className={styles.summaryNote}>
+              Precios con IVA incluido.{" "}
+              {pagosEnLinea ? "El envío se calcula en el checkout." : "El costo de envío lo confirmamos en tu cotización."}
+            </p>
             <div className={styles.totalRow}>
               <span>Subtotal</span>
               <span className={styles.totalValue}>{formatCurrency(cart.subtotal)}</span>
             </div>
-            <LinkButton href="/checkout" variant="primary" size="md" className={styles.checkoutButton}>
-              Proceder al checkout
+            {pagosEnLinea && (
+              <LinkButton href="/checkout" variant="primary" size="md" className={styles.checkoutButton}>
+                Proceder al checkout
+              </LinkButton>
+            )}
+            <LinkButton
+              href="/cotizacion/solicitar"
+              variant={pagosEnLinea ? "outline" : "primary"}
+              size="md"
+              className={styles.checkoutButton}
+            >
+              Solicitar cotización
             </LinkButton>
           </aside>
         </div>

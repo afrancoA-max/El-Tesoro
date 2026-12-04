@@ -42,6 +42,12 @@ describe("Checkout — interruptor de pago en línea (Neonet)", () => {
 });
 
 describe("Checkout — creación de orden", () => {
+  // Módulo 10: con el pago en línea apagado, POST /orders se rechaza (el
+  // canal es la cotización) — estas pruebas son del camino con pago.
+  beforeEach(async () => {
+    await prisma.setting.create({ data: { clave: "pagos_en_linea_habilitado", valor: "true" } });
+  });
+
   it("un invitado crea una orden con recoger en tienda y recibe correlativo + accessToken", async () => {
     const variant = await createSellableVariant({ stock: 5, precio: "100.00" });
     const agent = supertest.agent(app);
@@ -248,6 +254,12 @@ describe("Checkout — creación de orden", () => {
 });
 
 describe("Checkout — expiración de reserva de stock", () => {
+  // Módulo 10: con el pago en línea apagado, POST /orders se rechaza (el
+  // canal es la cotización) — estas pruebas son del camino con pago.
+  beforeEach(async () => {
+    await prisma.setting.create({ data: { clave: "pagos_en_linea_habilitado", valor: "true" } });
+  });
+
   it("libera la reserva y cancela la orden cuando ya pasó fechaExpiracionReserva", async () => {
     const variant = await createSellableVariant({ stock: 5, precio: "60.00" });
     const agent = supertest.agent(app);

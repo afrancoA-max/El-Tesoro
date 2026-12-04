@@ -6,11 +6,13 @@ import { logger } from "../config/logger";
 import { buildPaginatedResult, PaginatedResult, PaginationParams } from "../utils/pagination";
 import { markOrderAsPaid } from "./order.service";
 import { sendOrderShippedEmail } from "./email.service";
+import { syncQuoteFromOrder } from "./quote.service";
 
 const adminOrderInclude = {
   user: true,
   items: true,
   statusHistory: { include: { adminUser: true }, orderBy: { createdAt: "asc" as const } },
+  quote: { select: { id: true, numero: true } },
 } satisfies Prisma.OrderInclude;
 
 type AdminOrderRow = Prisma.OrderGetPayload<{ include: typeof adminOrderInclude }>;
@@ -46,6 +48,7 @@ function toDetail(order: AdminOrderRow): AdminOrderDetailView {
     direccionEnvio: (order.direccionEnvio as unknown as OrderAddressSnapshot | null) ?? null,
     guiaEnvio: order.guiaEnvio,
     motivoCancelacion: order.motivoCancelacion,
+    cotizacion: order.quote ? { id: order.quote.id, numero: order.quote.numero } : null,
     items: order.items.map((item) => ({
       id: item.id,
       nombreProducto: item.nombreProducto,
@@ -172,6 +175,9 @@ export async function advanceOrderStatus(
     }
   }
 
+  // Módulo 10: la cotización de origen (si la hay) sigue al pedido.
+  await syncQuoteFromOrder(orderId, next, adminUserId);
+
   logger.info({ orderId, numero: order.numero, de: order.estado, a: next, adminUserId }, "Pedido avanzado desde el panel admin.");
   return getOrderAdminDetail(orderId);
 }
@@ -214,6 +220,8 @@ export async function cancelOrder(orderId: string, motivo: string, adminUserId: 
       data: { orderId, estadoAnterior: order.estado, estadoNuevo: "cancelado", motivo, adminUserId },
     });
   });
+
+  await syncQuoteFromOrder(orderId, "cancelado", adminUserId);
 
   logger.info({ orderId, numero: order.numero, motivo, adminUserId }, "Pedido cancelado desde el panel admin.");
   return getOrderAdminDetail(orderId);

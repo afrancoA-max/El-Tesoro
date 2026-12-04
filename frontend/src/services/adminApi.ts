@@ -3,6 +3,11 @@ import type {
   AdminInventoryItemView,
   AdminOrderDetailView,
   AdminOrderSummaryView,
+  AdminQuoteDetailView,
+  AdminQuoteSummaryView,
+  QuotePaymentMethod,
+  QuoteSettingsView,
+  QuoteStatus,
   AdminProductSummaryView,
   AdminProductView,
   AdminUserView,
@@ -284,4 +289,79 @@ export interface UpdateUserInput {
 }
 export function updateUser(id: string, input: UpdateUserInput) {
   return request<AdminUserView>(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+// --- Cotizaciones (Módulo 10) ---
+export interface QuoteListParams {
+  estado?: QuoteStatus;
+  desde?: string;
+  hasta?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+export function listQuotes(params: QuoteListParams) {
+  return request<Paginated<AdminQuoteSummaryView>>(`/admin/quotes${qs(params)}`);
+}
+export function getQuote(id: string) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}`);
+}
+export interface UpdateQuoteInput {
+  items: { id?: string; sku?: string; cantidad: number; precioUnitario: string }[];
+  costoEnvio: string | null;
+  vigenciaDias: number;
+  nota?: string;
+}
+export function updateQuote(id: string, input: UpdateQuoteInput) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}`, { method: "PUT", body: JSON.stringify(input) });
+}
+export function sendQuote(id: string, nota?: string) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/send`, { method: "POST", body: JSON.stringify({ nota }) });
+}
+export function changeQuoteStatus(id: string, estado: "en_revision" | "aceptada" | "pago_pendiente", nota?: string) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/status`, { method: "POST", body: JSON.stringify({ estado, nota }) });
+}
+export function setQuotePaymentLink(id: string, linkPagoUrl: string | null) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/payment-link`, { method: "PUT", body: JSON.stringify({ linkPagoUrl }) });
+}
+export function rejectQuote(id: string, motivo: string) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/reject`, { method: "POST", body: JSON.stringify({ motivo }) });
+}
+export function reactivateQuote(id: string, vigenciaDias: number, nota: string) {
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/reactivate`, { method: "POST", body: JSON.stringify({ vigenciaDias, nota }) });
+}
+export interface RegisterQuotePaymentInput {
+  metodo: QuotePaymentMethod;
+  referencia: string;
+  monto: string;
+  fechaPago: string;
+  nota?: string;
+  totalConfirmado: string;
+  boleta?: File | null;
+}
+export function registerQuotePayment(id: string, input: RegisterQuotePaymentInput) {
+  const form = new FormData();
+  form.set("metodo", input.metodo);
+  form.set("referencia", input.referencia);
+  form.set("monto", input.monto);
+  form.set("fechaPago", input.fechaPago);
+  form.set("totalConfirmado", input.totalConfirmado);
+  // Segunda confirmación (doble verificación del pago manual): solo se
+  // llama a esta función después de que la persona confirma el diálogo.
+  form.set("confirmacion", "true");
+  if (input.nota) form.set("nota", input.nota);
+  if (input.boleta) form.set("boleta", input.boleta);
+  return request<AdminQuoteDetailView>(`/admin/quotes/${id}/payment`, { method: "POST", body: form });
+}
+export function quotePdfUrl(id: string): string {
+  return `${API_BASE_URL}/admin/quotes/${id}/pdf`;
+}
+export function quoteAttachmentUrl(id: string, attachmentId: string): string {
+  return `${API_BASE_URL}/admin/quotes/${id}/attachments/${attachmentId}`;
+}
+export function getQuoteSettings() {
+  return request<QuoteSettingsView>("/admin/quotes/settings");
+}
+export function updateQuoteSettings(input: QuoteSettingsView) {
+  return request<QuoteSettingsView>("/admin/quotes/settings", { method: "PUT", body: JSON.stringify(input) });
 }

@@ -55,10 +55,16 @@ export function CheckoutPageView() {
   // pasarela configurada.
   const [pagosEnLineaHabilitado, setPagosEnLineaHabilitado] = useState(false);
   useEffect(() => {
+    // Módulo 10: con el pago en línea apagado el canal de venta es la
+    // cotización (sin reserva de stock) — el backend ya rechaza crear
+    // órdenes en ese modo, así que este wizard redirige al formulario.
     fetchCheckoutConfig()
-      .then((config) => setPagosEnLineaHabilitado(config.pagosEnLineaHabilitado))
-      .catch(() => setPagosEnLineaHabilitado(false));
-  }, []);
+      .then((config) => {
+        setPagosEnLineaHabilitado(config.pagosEnLineaHabilitado);
+        if (!config.pagosEnLineaHabilitado) router.replace("/cotizacion/solicitar");
+      })
+      .catch(() => router.replace("/cotizacion/solicitar"));
+  }, [router]);
   const accionLabel = pagosEnLineaHabilitado ? "Pagar" : "Cotizar";
 
   // Paso 1 — identificación (invitado) y facturación FEL.

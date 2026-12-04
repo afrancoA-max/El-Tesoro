@@ -177,6 +177,7 @@ model ProductVariant {
   inventory  Inventory?
   cartItems  CartItem[]
   orderItems OrderItem[]
+  quoteItems QuoteItem[]
 
   inventoryAdjustments InventoryAdjustment[]
 
@@ -367,6 +368,7 @@ model User {
   refreshTokens           RefreshToken[]
   cart                    Cart?
   orders                  Order[]
+  quotes                  Quote[]
 
   /// Módulo 08: acciones administrativas hechas por este usuario (si tiene
   /// rol admin/staff/operador/servicio_cliente) — historial de auditoría,
@@ -374,6 +376,8 @@ model User {
   inventoryAdjustments InventoryAdjustment[]
   orderStatusChanges   OrderStatusHistory[]
   syncRuns             SyncRun[]
+  quoteAuditLogs       QuoteAuditLog[]
+  quoteAttachments     QuoteAttachment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -684,6 +688,10 @@ model Order {
 
   statusHistory OrderStatusHistory[]
 
+  /// Módulo 10: cotización de la que nació este pedido (null si vino del
+  /// checkout con pago en línea).
+  quote Quote?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -898,4 +906,190 @@ model SyncRun {
 
   @@index([tipo, iniciadaEn])
   @@map("sync_runs")
+}
+
+// ---------------------------------------------------------------------------
+// Módulo 10 — Cotizaciones (docs/plan/10-cotizaciones.md). Único canal de
+// venta del lanzamiento: el cliente solicita cotización desde el carrito, el
+// personal la revisa, agrega el envío y la envía con PDF; el cobro ocurre
+// fuera de la plataforma (transferencia, depósito o link de pago externo) y
+// se registra a mano. Una cotización NUNCA reserva stock: el stock se
+// descuenta solo al registrar el pago, en la misma transacción que la
+// convierte en `Order`. Decisiones del 2026-12-04: lista completa de
+// estados del plan, vigencia por defecto 8 días, FEL por fuera del sistema,
+// datos bancarios editables desde el panel (`settings`).
+// ---------------------------------------------------------------------------
+
+enum QuoteStatus {
+  recibida
+  en_revision
+  cotizada
+  aceptada
+  pago_pendiente
+  pagada
+  despachada
+  cerrada
+  vencida
+  rechazada
+}
+
+enum QuotePaymentMethod {
+  transferencia
+  deposito
+  link_pago
+}
+
+/// Contador del correlativo de cotización por año (`COT-2026-00001`), mismo
+/// mecanismo que `OrderCounter`.
+model QuoteCounter {
+  anio   Int @id
+  ultimo Int @default(0)
+
+  @@map("quote_counters")
+}
+
+model Quote {
+  id     String @id @default(uuid())
+  numero String @unique
+
+  /// Cliente con sesión al solicitar (opcional: invitado permitido).
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  estado QuoteStatus @default(recibida)
+
+  contactoNombre   String
+  contactoEmpresa  String?
+  /// NIT normalizado, o null si el cliente no lo indicó (se factura "CF").
+  contactoNit      String?
+  contactoTelefono String
+  contactoEmail    String
+
+  recogerEnTienda  Boolean @default(false)
+  /// { departamento, municipio, direccion, referencia } — null si recoge en
+  /// tienda.
+  direccionEntrega Json?
+  comentarios      String?
+
+  subtotal   Decimal  @db.Decimal(10, 2)
+  /// Null hasta que el personal lo determina (no se cotiza en el sitio).
+  /// Una cotización no puede enviarse sin este valor (0 = sin costo).
+  costoEnvio Decimal? @db.Decimal(10, 2)
+  total      Decimal  @db.Decimal(10, 2)
+
+  vigenciaDias Int
+  /// Se fija al enviar la cotización (envío + vigenciaDias). Al pasar sin
+  /// pago, la cotización pasa sola a `vencida`.
+  vigenteHasta DateTime?
+  enviadaEn    DateTime?
+
+  /// Token de la página pública de consulta. Se guarda en claro (a
+  /// diferencia del de `Order`) porque el panel debe poder reenviar el
+  /// enlace en cada envío de la cotización; solo da acceso de lectura a
+  /// esta cotización y a aceptarla.
+  publicToken String @unique
+
+  /// Link de pago externo generado a mano por el personal (la pasarela del
+  /// Módulo 07 está apagada y no genera links).
+  linkPagoUrl String?
+
+  motivoRechazo String?
+
+  pagoMetodo       QuotePaymentMethod?
+  pagoReferencia   String?
+  pagoMonto        Decimal?            @db.Decimal(10, 2)
+  pagoFecha        DateTime?
+  pagoRegistradoEn DateTime?
+
+  /// Pedido operativo creado al registrar el pago.
+  orderId String? @unique
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  items       QuoteItem[]
+  auditLogs   QuoteAuditLog[]
+  attachments QuoteAttachment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([estado, createdAt])
+  @@index([estado, vigenteHasta])
+  @@map("quotes")
+}
+
+/// Línea de cotización: snapshot del carrito al solicitar. El personal
+/// puede editar `cantidad` y `precioUnitario` (descuento negociado);
+/// `precioCatalogo` conserva el precio original para mostrar la diferencia.
+model QuoteItem {
+  id      String @id @default(uuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  nombreProducto String
+  sku            String
+  imagenUrl      String?
+  atributos      Json?
+
+  cantidad       Int
+  precioCatalogo Decimal @db.Decimal(10, 2)
+  precioUnitario Decimal @db.Decimal(10, 2)
+  subtotal       Decimal @db.Decimal(10, 2)
+
+  orden Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+/// Bitácora de auditoría de la cotización: cada cambio de estado, edición,
+/// envío y pago (quién, cuándo, nota/referencia). `adminUserId` null =
+/// acción del cliente (solicitud/aceptación) o del sistema (vencimiento).
+model QuoteAuditLog {
+  id      String @id @default(uuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  /// "solicitud" | "cambio_estado" | "edicion" | "envio" | "pago" | "conversion" | "nota"
+  tipo           String
+  estadoAnterior QuoteStatus?
+  estadoNuevo    QuoteStatus?
+  nota           String?
+
+  adminUserId String?
+  adminUser   User?   @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  /// "cliente" | "sistema" cuando no hay usuario interno.
+  actor       String?
+
+  createdAt DateTime @default(now())
+
+  @@index([quoteId, createdAt])
+  @@map("quote_audit_logs")
+}
+
+/// Boleta de depósito/transferencia adjunta al registrar un pago. Se guarda
+/// en la base (no en el bucket público de fotos): es un comprobante
+/// bancario y solo el panel debe poder verlo.
+model QuoteAttachment {
+  id      String @id @default(uuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  nombreArchivo String
+  contentType   String
+  tamanoBytes   Int
+  datos         Bytes
+
+  subidoPorId String?
+  subidoPor   User?   @relation(fields: [subidoPorId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([quoteId])
+  @@map("quote_attachments")
 }

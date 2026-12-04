@@ -20,17 +20,24 @@ export type Permission =
   | "reports:read"
   | "settings:read"
   | "settings:write"
-  | "users:manage";
+  | "users:manage"
+  // Módulo 10 — cotizaciones.
+  | "quotes:read"
+  | "quotes:manage"
+  | "quotes:register_payment";
 
 // Decisiones del negocio (2026-09-15): "staff" (Gerente) ve catálogo,
 // inventario y reportes, pero no toca precios/pedidos ni configuración de
 // negocio. "servicio_cliente" confirma pago manual (casos de pago que no
 // llegó por webhook) y avanza pedidos hasta enviado. "operador" solo avanza
 // pedidos (empaque/despacho) y ajusta inventario, sin ver reportes.
+// Módulo 10 (2026-12-04): servicio_cliente gestiona cotizaciones de punta a
+// punta, incluido registrar el pago (ya confirmaba pagos manuales); el
+// gerente (staff) solo las consulta.
 const ROLE_PERMISSIONS: Record<Exclude<Role, "admin" | "customer" | "wholesale">, Permission[]> = {
-  staff: ["catalog:read", "inventory:read", "orders:read", "reports:read", "settings:read"],
+  staff: ["catalog:read", "inventory:read", "orders:read", "reports:read", "settings:read", "quotes:read"],
   operador: ["orders:read", "orders:advance", "inventory:read", "inventory:adjust"],
-  servicio_cliente: ["orders:read", "orders:advance", "orders:confirm_payment"],
+  servicio_cliente: ["orders:read", "orders:advance", "orders:confirm_payment", "quotes:read", "quotes:manage", "quotes:register_payment"],
 };
 
 /** Roles con algún acceso al panel admin (para el guard de `/admin` en el frontend). */
@@ -59,6 +66,9 @@ export function permissionsFor(role: Role): Permission[] {
       "settings:read",
       "settings:write",
       "users:manage",
+      "quotes:read",
+      "quotes:manage",
+      "quotes:register_payment",
     ];
   }
   return (ROLE_PERMISSIONS as Partial<Record<Role, Permission[]>>)[role] ?? [];

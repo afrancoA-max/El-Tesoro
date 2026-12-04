@@ -107,6 +107,10 @@
   width: 100%;
 }
 
+.checkoutButton + .checkoutButton {
+  margin-top: 0.5rem;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

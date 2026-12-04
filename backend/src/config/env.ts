@@ -107,6 +107,25 @@ export const env = {
   emailFrom: process.env.EMAIL_FROM ?? "no-responder@eltesoro.gt",
   emailFromName: process.env.EMAIL_FROM_NAME ?? "Almacén El Tesoro",
 
+  // Módulo 10 — Cotizaciones. Lista de correos internos (separados por
+  // comas) que reciben la alerta de cada nueva solicitud. Vacía = solo se
+  // registra en el log (igual que cualquier correo sin BREVO_API_KEY). El
+  // remitente es el mismo EMAIL_FROM/EMAIL_FROM_NAME de arriba.
+  quoteAlertRecipients: (process.env.QUOTE_ALERT_RECIPIENTS ?? "")
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean),
+  // Cloudflare Turnstile (captcha invisible) del formulario de solicitud.
+  // Vacía = no se verifica (desarrollo, o mientras el negocio no tenga
+  // cuenta de Cloudflare — decisión pendiente #7 del plan); el rate limit
+  // por IP sigue activo de todos modos.
+  turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY ?? "",
+  // Cada cuánto corre el barrido que pasa a `vencida` las cotizaciones cuya
+  // vigencia ya terminó (además se revisa al consultar cada una).
+  quoteExpirySweepIntervalMs: Number(process.env.QUOTE_EXPIRY_SWEEP_INTERVAL_MS ?? 10 * 60_000),
+  // Límite de solicitudes de cotización por IP en 15 minutos.
+  quoteRequestRateLimit: Number(process.env.QUOTE_REQUEST_RATE_LIMIT ?? 5),
+
   // Módulo 08 — Panel admin: mismo bucket que usa el importador de Excel
   // (scripts/import-catalog.ts) para las fotos de producto — un solo lugar
   // de almacenamiento sin importar si la foto entró por importación o por

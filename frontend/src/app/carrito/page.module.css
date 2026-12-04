@@ -82,3 +82,7 @@
 .checkoutButton {
   width: 100%;
 }
+
+.checkoutButton + .checkoutButton {
+  margin-top: 0.5rem;
+}
