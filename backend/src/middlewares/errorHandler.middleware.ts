@@ -44,6 +44,10 @@ export function errorHandlerMiddleware(
     res.status(400).json({ success: false, error: { code: `UPLOAD_${error.code}`, message: error.message } });
     return;
   }
+  if (error instanceof Error && /^La boleta debe ser/.test(error.message)) {
+    res.status(400).json({ success: false, error: { code: "UNSUPPORTED_RECEIPT_TYPE", message: error.message } });
+    return;
+  }
   if (error instanceof Error && /^Formato de imagen no soportado/.test(error.message)) {
     res.status(400).json({ success: false, error: { code: "UNSUPPORTED_IMAGE_TYPE", message: error.message } });
     return;

@@ -6,6 +6,7 @@ import { useCart } from "@/context/CartContext";
 import { formatCurrency } from "@/lib/format";
 import { LinkButton } from "@/components/ui";
 import { CartItemRow } from "./CartItemRow";
+import { useOnlinePaymentsEnabled } from "@/lib/useOnlinePayments";
 import styles from "./CartDrawer.module.css";
 
 const FOCUSABLE_SELECTOR =
@@ -14,6 +15,7 @@ const FOCUSABLE_SELECTOR =
 export function CartDrawer() {
   const { cart, isDrawerOpen, closeDrawer, updateQuantity, acknowledgePriceChange, removeItem } = useCart();
   const drawerRef = useRef<HTMLDivElement>(null);
+  const pagosEnLinea = useOnlinePaymentsEnabled();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   // UX-03: al abrirse, el foco debe entrar al drawer (no quedarse en lo que
@@ -114,18 +116,26 @@ export function CartDrawer() {
                 <span>Subtotal</span>
                 <span className={styles.subtotalValue}>{formatCurrency(cart.subtotal)}</span>
               </div>
-              <p className={styles.footerNote}>Precios con IVA incluido. El envío se calcula en el checkout.</p>
+              <p className={styles.footerNote}>
+                Precios con IVA incluido.{" "}
+                {pagosEnLinea ? "El envío se calcula en el checkout." : "El costo de envío lo confirmamos en tu cotización."}
+              </p>
               <Link href="/carrito" onClick={closeDrawer} className={styles.viewCartLink}>
                 Ver carrito completo
               </Link>
+              {pagosEnLinea && (
+                <LinkButton href="/checkout" onClick={closeDrawer} variant="primary" size="md" className={styles.checkoutButton}>
+                  Proceder al checkout
+                </LinkButton>
+              )}
               <LinkButton
-                href="/checkout"
+                href="/cotizacion/solicitar"
                 onClick={closeDrawer}
-                variant="primary"
+                variant={pagosEnLinea ? "outline" : "primary"}
                 size="md"
                 className={styles.checkoutButton}
               >
-                Proceder al checkout
+                Solicitar cotización
               </LinkButton>
             </div>
           </>

@@ -8,6 +8,7 @@ import { ordersAdminRouter } from "./orders.admin.routes";
 import { reportsAdminRouter } from "./reports.admin.routes";
 import { syncAdminRouter } from "./sync.admin.routes";
 import { usersAdminRouter } from "./users.admin.routes";
+import { quotesAdminRouter } from "./quotes.admin.routes";
 
 export const adminRouter = Router();
 
@@ -31,3 +32,4 @@ adminRouter.use("/orders", ordersAdminRouter);
 adminRouter.use("/reports", reportsAdminRouter);
 adminRouter.use("/sync", syncAdminRouter);
 adminRouter.use("/users", usersAdminRouter);
+adminRouter.use("/quotes", quotesAdminRouter);

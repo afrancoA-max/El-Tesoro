@@ -137,6 +137,12 @@ export function OrderDetailClient({ id }: { id: string }) {
           <strong>Envío:</strong> {order.metodoEnvioNombre}
           {order.direccionEnvio && ` — ${order.direccionEnvio.direccion}, ${order.direccionEnvio.municipio}, ${order.direccionEnvio.departamento}`}
         </p>
+        {order.cotizacion && (
+          <p>
+            <strong>Origen:</strong>{" "}
+            <Link href={`/admin/cotizaciones/${order.cotizacion.id}`}>cotización {order.cotizacion.numero}</Link>
+          </p>
+        )}
         {order.guiaEnvio && (
           <p>
             <strong>Guía:</strong> {order.guiaEnvio}

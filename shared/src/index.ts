@@ -8,3 +8,4 @@ export * from "./inventory";
 export * from "./order";
 export * from "./permissions";
 export * from "./admin";
+export * from "./quote";

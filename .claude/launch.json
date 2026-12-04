@@ -4,20 +4,42 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:frontend"],
+      "runtimeArgs": [
+        "run",
+        "dev:frontend"
+      ],
       "port": 3000
     },
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:backend"],
+      "runtimeArgs": [
+        "run",
+        "dev:backend"
+      ],
       "port": 8080
     },
     {
       "name": "frontend-preview",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:preview", "--workspace=frontend"],
+      "runtimeArgs": [
+        "run",
+        "dev:preview",
+        "--workspace=frontend"
+      ],
       "port": 3100
+    },
+    {
+      "name": "backend-sin-correos",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:backend"
+      ],
+      "port": 8080,
+      "env": {
+        "BREVO_API_KEY": ""
+      }
     }
   ]
 }

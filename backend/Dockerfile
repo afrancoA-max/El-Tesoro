@@ -31,6 +31,8 @@ COPY --from=build --chown=node:node /app/backend/prisma backend/prisma
 COPY --from=build --chown=node:node /app/node_modules/.prisma node_modules/.prisma
 COPY --from=build --chown=node:node /app/node_modules/@prisma/client node_modules/@prisma/client
 COPY --chown=node:node backend/scripts backend/scripts
+# Módulo 10: logo del PDF de cotización (quotePdf.service lo lee de backend/assets).
+COPY --chown=node:node backend/assets backend/assets
 
 WORKDIR /app/backend
 

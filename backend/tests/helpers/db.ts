@@ -4,6 +4,11 @@ import { prisma } from "../../src/config/prisma";
 // CASCADE en una sola sentencia es más simple y más rápido que borrar en
 // orden de dependencias, y no falla si una tabla ya está vacía.
 const TABLES = [
+  "quote_attachments",
+  "quote_audit_logs",
+  "quote_items",
+  "quotes",
+  "quote_counters",
   "sync_runs",
   "payment_events",
   "order_status_history",

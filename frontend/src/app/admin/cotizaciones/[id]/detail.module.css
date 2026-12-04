@@ -1,0 +1,166 @@
+.linkBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.linkBar a {
+  color: var(--color-navy);
+  font-weight: 600;
+}
+
+.linkButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-navy);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 var(--space-6);
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.grid p {
+  margin-bottom: var(--space-1);
+}
+
+.subTitle {
+  font-size: var(--font-size-sm);
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.comment {
+  white-space: pre-wrap;
+  background: var(--color-bg-alt);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.muted {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.danger {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.cellInput {
+  width: 96px;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.addRow {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: var(--space-3);
+  align-items: end;
+  margin-top: var(--space-4);
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.totalsFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 280px;
+}
+
+.totalsFields > * {
+  flex: 1;
+  min-width: 160px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
+  min-width: 220px;
+  align-self: flex-start;
+}
+
+.summary dd {
+  margin: 0;
+  text-align: right;
+}
+
+.totalLabel {
+  font-weight: 700;
+  font-size: var(--font-size-lg);
+  color: var(--color-navy);
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-top: var(--space-4);
+}
+
+.inlineForm > :first-child {
+  flex: 1;
+  min-width: 240px;
+}
+
+.payGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.fileLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.confirmBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.confirmQuestion {
+  font-size: var(--font-size-lg);
+}
+
+.checkLine {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 600;
+}

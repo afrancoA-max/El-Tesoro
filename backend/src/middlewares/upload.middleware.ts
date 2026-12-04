@@ -20,3 +20,17 @@ export const uploadCatalogFile = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 }).single("archivo");
+
+/// Módulo 10: boleta de depósito/transferencia al registrar el pago de una
+/// cotización (foto o PDF). Opcional en el formulario; se guarda en la base.
+export const uploadQuoteReceipt = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.mimetype)) {
+      cb(new Error("La boleta debe ser una foto (JPG, PNG, WEBP) o un PDF."));
+      return;
+    }
+    cb(null, true);
+  },
+}).single("boleta");

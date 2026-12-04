@@ -5,7 +5,9 @@ export type ShippingCarrier = "cargo_expreso" | "forza";
 /// "recoger_tienda" no es un `ShippingCarrier` (no tiene tarifa por
 /// departamento, ver shared/src/shipping.ts) — el código de método de envío
 /// de una orden es más amplio que solo los transportistas.
-export type ShippingMethodCode = ShippingCarrier | "recoger_tienda";
+/// "envio_coordinado": pedido nacido de una cotización (Módulo 10), cuyo
+/// envío lo acordó el personal con el cliente — no hay tarifa del sitio.
+export type ShippingMethodCode = ShippingCarrier | "recoger_tienda" | "envio_coordinado";
 
 export interface OrderAddressSnapshot {
   nombreDestinatario: string;

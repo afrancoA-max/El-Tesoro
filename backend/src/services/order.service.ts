@@ -15,6 +15,7 @@ import { resolveShippingCost } from "./shipping.service";
 import type { CreateOrderInput } from "../validators/checkout.validator";
 import { sendOrderConfirmationEmail } from "./email.service";
 import { emitirFacturaFEL } from "./fel.service";
+import { isOnlinePaymentEnabled } from "./paymentConfig.service";
 
 const orderWithItems = Prisma.validator<Prisma.OrderDefaultArgs>()({ include: { items: true } });
 type OrderWithItems = Prisma.OrderGetPayload<typeof orderWithItems>;
@@ -66,6 +67,15 @@ function computeIvaIncluido(subtotal: string): string {
 }
 
 export async function createOrder(ctx: CartContext, authUserId: string | undefined, input: CreateOrderInput): Promise<OrderView> {
+  // Módulo 10: con el pago en línea apagado, el único canal de venta es la
+  // cotización (sin reserva de stock). Antes este endpoint creaba igual una
+  // orden con reserva de 60 min que nadie podía pagar — ver docs/plan/
+  // 10-cotizaciones.md sección 3. Con el interruptor encendido, ambos
+  // caminos conviven.
+  if (!(await isOnlinePaymentEnabled())) {
+    throw AppError.conflict("ONLINE_PAYMENTS_DISABLED", "Por ahora no cobramos en línea: solicita una cotización desde tu carrito.");
+  }
+
   const cart = await getCartForCheckout(ctx);
   if (!cart || cart.items.length === 0) {
     throw AppError.badRequest("EMPTY_CART", "Tu carrito está vacío.");
