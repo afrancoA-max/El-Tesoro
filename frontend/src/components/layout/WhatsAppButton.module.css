@@ -1,0 +1,135 @@
+/* Píldora blanca flotante: cofre de El Tesoro + círculo verde de WhatsApp.
+   En computadora se agrega el texto "¿Te ayudamos? Escríbenos" en medio. */
+.button {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 90; /* sobre el encabezado (50), bajo carrito y ventanas (100+) */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 5px;
+  background: #fff;
+  border-radius: var(--radius-full);
+  box-shadow: 0 10px 28px rgba(15, 34, 66, 0.22), 0 2px 6px rgba(15, 34, 66, 0.12);
+  color: var(--color-navy);
+  animation: enter 400ms ease-out 600ms both;
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+}
+
+.button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(15, 34, 66, 0.28), 0 3px 8px rgba(15, 34, 66, 0.14);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.chest {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-full);
+  background: var(--color-navy);
+  flex-shrink: 0;
+}
+
+.chestImg {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.label {
+  display: none;
+}
+
+.wa {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-full);
+  background: #25d366;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.wa svg {
+  width: 26px;
+  height: 26px;
+}
+
+@media (min-width: 1024px) {
+  .button {
+    right: var(--space-6);
+    bottom: var(--space-6);
+    gap: var(--space-2);
+  }
+
+  .chest,
+  .wa {
+    width: 50px;
+    height: 50px;
+  }
+
+  .chestImg {
+    width: 38px;
+    height: 38px;
+  }
+
+  .wa svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .label {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    padding: 0 var(--space-1);
+  }
+
+  .labelTop {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .labelBottom {
+    font-family: var(--font-heading);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--color-navy);
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    animation: none;
+    transition: none;
+  }
+
+  .button:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .button {
+    display: none;
+  }
+}
