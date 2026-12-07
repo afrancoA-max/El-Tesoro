@@ -1,0 +1,82 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(245, 241, 230, 0.6);
+}
+
+/* Celular: cuadrícula de 2 x 2 con placas del mismo ancho, para que no
+   quede una sola en la segunda fila. Desde tableta caben en una línea. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 300px);
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Placas blancas del mismo alto, como las de las tarjetas en otras tiendas:
+   los logos de marca necesitan fondo claro para verse con sus colores. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 56px;
+  padding: 0 10px;
+  background: #fff;
+  border-radius: var(--radius-sm);
+  color: var(--color-navy);
+}
+
+.brand {
+  height: 18px;
+  width: auto;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.text {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .list {
+    display: flex;
+    width: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .wrap {
+    flex-direction: row;
+    gap: var(--space-4);
+  }
+}

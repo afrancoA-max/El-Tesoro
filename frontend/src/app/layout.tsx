@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Poppins, Inter } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getCategoryTree } from "@/services/catalogService";
 import { CategoryNode } from "@/lib/api-types";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Header categoryTree={categoryTree} />
               {children}
               <Footer categoryTree={categoryTree} />
+              <WhatsAppButton />
             </CartProvider>
           </FavoritesProvider>
         </UserProvider>
